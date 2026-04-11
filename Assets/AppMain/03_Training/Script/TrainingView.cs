@@ -8,6 +8,7 @@ using TMPro;
 using UnityEngine.Events;
 using Unity.VisualScripting;
 using UnityEditor;
+using System.Threading.Tasks;
 
 public class TrainingView : ViewBase
 {
@@ -96,13 +97,6 @@ public class TrainingView : ViewBase
     public void OnMenuButtonClicked()
     {
         menuWindow.Open().Forget();
-    }
-    // -------------------------------------------------------
-    // メニュー閉じる.
-    // -------------------------------------------------------
-    public void OnCloseMenuButtonClicked()
-    {
-        menuWindow.Close().Forget();
     }
     // -------------------------------------------------------
     // タイトルへ戻る.
@@ -375,34 +369,7 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     public void OnInviteGirlsButtonClicked()
     {
-        mailMenu.SetActive(true);
-    }
-    public void OnCloseMailMenuButtonClicked()
-    {
-        mailMenu.SetActive(false);
-    }
-    public void OnMailToNajimiButtonClicked()
-    {
-
-        mailMenu.SetActive(false);
-    }
-    public void OnMailToSumiruButtonClicked()
-    {
-        
-        mailMenu.SetActive(false);
-
-    }
-    public void OnMailToRikkaButtonClicked()
-    {
-        
-        mailMenu.SetActive(false);
-
-    }
-    public void OnMailToReiButtonClicked()
-    {
-        
-        mailMenu.SetActive(false);
-        
+        mailAppWindow.Open().Forget();
     }
     // --------------------------------------------
     // バイトをする.

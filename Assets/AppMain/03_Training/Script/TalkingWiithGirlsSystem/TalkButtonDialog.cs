@@ -9,7 +9,7 @@ using System;
 public class TalkButtonDialog : MonoBehaviour
 {
     // 背景トランジション
-    [SerializeField] UITransition bgTransition = null; 
+    // [SerializeField] UITransition bgTransition = null; 
     // トーク画面トランジション
     [SerializeField] UITransition talkWindowTransition = null;
     // ボタンの親
@@ -22,9 +22,9 @@ public class TalkButtonDialog : MonoBehaviour
     [SerializeField] List<TalkButton> talkButtons = new List<TalkButton>();
 
     // ボタンの生成
-    public async UniTask<int> CreateTalkButtons(bool windowOpen, string[] selectParams)
+    public async UniTask<int> CreateTalkButtons(bool windowOpen, TalkNode[] talkParams)
     {
-        if (selectParams == null || selectParams.Length == 0) return -1;
+        if (talkParams == null || talkParams.Length == 0) return -1;
 
         try
         {
@@ -43,11 +43,11 @@ public class TalkButtonDialog : MonoBehaviour
             }
 
             // ボタンの生成
-            foreach (var param in selectParams)
+            foreach (var param in talkParams)
             {
                 var button = Instantiate(talkButtonPrefab, buttonParent);
                 talkButtons.Add(button);
-                // tasks.Add(button.OnCreated(param, index, OnAnyButtonClicked));
+                tasks.Add(button.OnCreated(param, index, OnAnyButtonClicked));
                 index++;
             }
 
@@ -91,5 +91,15 @@ public class TalkButtonDialog : MonoBehaviour
         await UniTask.WhenAll( tasks );
         talkWindowTransition.gameObject.SetActive( false );
         response = -1;
+    }
+
+    // ------------------------------------------------------------
+    // どれかのボタンを押した時の処理.
+    // ------------------------------------------------------------
+    void OnAnyButtonClicked( int index )
+    {
+        // レスポンスを決定.
+        Debug.Log( index + "をクリック" );
+        response = index;
     }
 }

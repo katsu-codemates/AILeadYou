@@ -33,6 +33,13 @@ public class MenuWindow : MonoBehaviour
         menuButton.interactable = true;
         menuWindowTransition.gameObject.SetActive(false);
     }
+    // -------------------------------------------------------
+    // メニュー閉じる.
+    // -------------------------------------------------------
+    public void OnCloseMenuButtonClicked()
+    {
+        Close().Forget();
+    }
     // -----------------------------------------------------------------
     // オプションウィンドウ開く.
     // -----------------------------------------------------------------

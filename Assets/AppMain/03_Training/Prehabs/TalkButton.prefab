@@ -13,6 +13,8 @@ GameObject:
   - component: {fileID: 1548171807803240702}
   - component: {fileID: 8973044719073277951}
   - component: {fileID: 706376594552463724}
+  - component: {fileID: 4351824962460435316}
+  - component: {fileID: 4341268810087841906}
   m_Layer: 5
   m_Name: TalkButton
   m_TagString: Untagged
@@ -136,9 +138,44 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f2a8af5e095bdd44a3a0cdc36fe60c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TalkButton
+  transition: {fileID: 4341268810087841906}
   nameText: {fileID: 432162104157988471}
   chatText: {fileID: 4175778946852711276}
   iconImage: {fileID: 1383620085062353768}
+  talkButtonIndex: -1
+--- !u!225 &4351824962460435316
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 71442324073355957}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &4341268810087841906
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 71442324073355957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f2ab68a605e072428b9522c66cdfbb0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UITransition
+  fade:
+    IsActive: 1
+    In: {x: 0, y: 1}
+    Out: {x: 1, y: 0}
+  scale:
+    IsActive: 0
+    In: {x: 0, y: 0}
+    Out: {x: 0, y: 0}
+  duration: 1
 --- !u!1 &1024062001287775950
 GameObject:
   m_ObjectHideFlags: 0

@@ -766,7 +766,7 @@ MonoBehaviour:
   Scene: {fileID: 566123317}
   menuWindow: {fileID: 2108860153}
   playerParameter: {fileID: 55987722}
-  mailAppWindow: {fileID: 0}
+  mailAppWindow: {fileID: 2069854616}
   gameCalendar: {fileID: 55987725}
   trainingAnimaition: {fileID: 55987724}
   trainingMenuText: {fileID: 2048804044}
@@ -8462,6 +8462,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1123062007}
   - component: {fileID: 1123062008}
+  - component: {fileID: 1123062009}
   m_Layer: 5
   m_Name: TalkButtons
   m_TagString: Untagged
@@ -8514,6 +8515,22 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &1123062009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1123062006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7f331ce1234f134b9e687e9325e4510, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TalkButtonDialog
+  talkWindowTransition: {fileID: 2069854617}
+  buttonParent: {fileID: 1123062007}
+  talkButtonPrefab: {fileID: 706376594552463724, guid: 792ca55ecabf0c14194c678f35087a0e, type: 3}
+  talkButtons: []
 --- !u!1 &1140294759
 GameObject:
   m_ObjectHideFlags: 0
@@ -9707,7 +9724,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 2108860153}
         m_TargetAssemblyTypeName: MenuWindow, Assembly-CSharp
-        m_MethodName: OnCloseOptionButtonClicked
+        m_MethodName: OnCloseMenuButtonClicked
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -13873,7 +13890,6 @@ GameObject:
   - component: {fileID: 1942751511}
   - component: {fileID: 1942751510}
   - component: {fileID: 1942751513}
-  - component: {fileID: 1942751512}
   m_Layer: 5
   m_Name: Talk
   m_TagString: Untagged
@@ -13940,27 +13956,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1942751508}
   m_CullTransparentMesh: 1
---- !u!114 &1942751512
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1942751508}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2f2ab68a605e072428b9522c66cdfbb0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UITransition
-  fade:
-    IsActive: 1
-    In: {x: 0, y: 1}
-    Out: {x: 1, y: 0}
-  scale:
-    IsActive: 1
-    In: {x: 0, y: 1}
-    Out: {x: 1, y: 0}
-  duration: 1
 --- !u!225 &1942751513
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -15069,13 +15064,15 @@ GameObject:
   - component: {fileID: 2069854613}
   - component: {fileID: 2069854615}
   - component: {fileID: 2069854616}
+  - component: {fileID: 2069854618}
+  - component: {fileID: 2069854617}
   m_Layer: 5
   m_Name: MailApp
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2069854613
 RectTransform:
   m_ObjectHideFlags: 0
@@ -15118,7 +15115,41 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 56822629b8071e24397ca7f8360d225d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MailAppWindow
-  mailAppWindowTransition: {fileID: 1942751512}
+  mailAppWindowTransition: {fileID: 2069854617}
+  talkButtonDialog: {fileID: 0}
+--- !u!114 &2069854617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2069854612}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f2ab68a605e072428b9522c66cdfbb0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UITransition
+  fade:
+    IsActive: 1
+    In: {x: 0, y: 1}
+    Out: {x: 1, y: 0}
+  scale:
+    IsActive: 0
+    In: {x: 0, y: 1}
+    Out: {x: 1, y: 0}
+  duration: 1
+--- !u!225 &2069854618
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2069854612}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &2083307388
 GameObject:
   m_ObjectHideFlags: 0

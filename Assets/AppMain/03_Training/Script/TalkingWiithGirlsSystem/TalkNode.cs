@@ -7,6 +7,12 @@ public class TalkNode
     string talkParam;
     bool isRead;
 
+    public TalkNode(string name, string param)
+    {
+        this.talkName = name;
+        this.talkParam = param;
+    }
+
     public string GetTalkName()
     {
         return talkName;

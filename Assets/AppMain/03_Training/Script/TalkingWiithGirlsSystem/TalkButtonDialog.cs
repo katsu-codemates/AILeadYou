@@ -22,25 +22,14 @@ public class TalkButtonDialog : MonoBehaviour
     [SerializeField] List<TalkButton> talkButtons = new List<TalkButton>();
 
     // ボタンの生成
-    public async UniTask<int> CreateTalkButtons(bool windowOpen, TalkNode[] talkParams)
+    public async UniTask<int> CreateTalkButtons(List<TalkNode> talkParams)
     {
-        if (talkParams == null || talkParams.Length == 0) return -1;
+        if (talkParams == null || talkParams.Count == 0) return -1;
 
         try
         {
             var tasks = new List<UniTask>();
             int index = 0;
-
-            // 背景の設定.
-            if (windowOpen == true)
-            {
-                talkWindowTransition.gameObject.SetActive(true);
-                tasks.Add(talkWindowTransition.TransitionInWait());
-            }
-            else
-            {
-                talkWindowTransition.gameObject.SetActive(false);
-            }
 
             // ボタンの生成
             foreach (var param in talkParams)

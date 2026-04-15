@@ -30,6 +30,7 @@ public class TalkButton : MonoBehaviour
     {
         transition.Canvas.alpha = 0;
         nameText.text = talkNode.GetTalkName();
+        chatText.text = talkNode.GetTalkParam();
         talkButtonIndex = index;
         // iconImage = "";
         OnClicked.AddListener( onClick );

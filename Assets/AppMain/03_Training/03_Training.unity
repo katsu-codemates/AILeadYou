@@ -15116,7 +15116,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MailAppWindow
   mailAppWindowTransition: {fileID: 2069854617}
-  talkButtonDialog: {fileID: 0}
+  talkButtonDialog: {fileID: 1123062009}
 --- !u!114 &2069854617
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -11,8 +11,6 @@ public class MailAppWindow : MonoBehaviour
     [SerializeField] UITransition mailAppWindowTransition = null;
     // トーク画面選択肢
     [SerializeField] TalkButtonDialog talkButtonDialog = null;
-    // 女子パラメータ
-    // [SerializeField] GirlsParameter girlsParameter = null;
 
     // -----------------------------------------------------------------
     // ウインドウを開く.
@@ -22,8 +20,13 @@ public class MailAppWindow : MonoBehaviour
         mailAppWindowTransition.gameObject.SetActive(true);
         await mailAppWindowTransition.TransitionInWait();
 
-        // TalkNode[] talkParam = girlsParameter.
-        // int res = talkButtonDialog.CreateTalkButtons(true, )
+        // 仮実装
+        List<TalkNode> talkNodes = new List<TalkNode>(); 
+        talkNodes.Add(new TalkNode("花子", "おはよう"));
+        talkNodes.Add(new TalkNode("太郎", "こんにちは"));
+        talkNodes.Add(new TalkNode("イモコ", "こんばんは"));
+        talkNodes.Add(new TalkNode("タイシ", "日、出"));
+        int res = await talkButtonDialog.CreateTalkButtons(talkNodes);
 
     }
 

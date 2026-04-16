@@ -38,4 +38,9 @@ public class MailAppWindow : MonoBehaviour
         await mailAppWindowTransition.TransitionOutWait();
         mailAppWindowTransition.gameObject.SetActive(false);
     }
+
+    public void OnBgClicked()
+    {
+        Close().Forget();
+    }
 }

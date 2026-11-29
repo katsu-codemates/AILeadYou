@@ -6,8 +6,6 @@ using DG.Tweening;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.Events;
-using Unity.VisualScripting;
-using UnityEditor;
 using System.Threading.Tasks;
 
 public class TrainingView : ViewBase

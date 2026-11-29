@@ -39,11 +39,11 @@ Third-party libraries: UniTask (git package), DOTween (`Assets/Plugins/Demigiant
 - `GirlsParameter` holds per-heroine state; `SaveData` mirrors player parameters plus `CurrentDateString` (`yyyy/MM/dd`).
 
 ### Training scene (`03_Training/Script`)
-`TrainingView` drives action selection and weekday actions; `LayerMenuControler` manages layered menus; `TalkingWiithGirlsSystem/` (folder name misspelled — keep as-is, Unity `.meta` GUIDs depend on paths) implements the in-game phone chat/mail app (`ChatSystem`, `MailAppWindow`, `TalkNode`/`ChatNode`).
+`TrainingView` drives action selection and weekday actions; `LayerMenuController` manages layered menus; `TalkingWiithGirlsSystem/` (folder name misspelled — keep as-is, Unity `.meta` GUIDs depend on paths) implements the in-game phone chat/mail app (`ChatSystem`, `MailAppWindow`, `TalkNode`/`ChatNode`).
 
 ## Gotchas
 - `*.asset` and `*.ttf` are stored in **Git LFS** (`.gitattributes`). That covers every ScriptableObject (`ScenarioConfig`, `BGMData`, `SoundEffectData`, `BackgroundData`, `CharacterData` assets) and all of `ProjectSettings/*.asset`, including Build Settings. In the cloud container `git lfs pull` is refused, so these files are only pointer stubs: their contents (e.g. scenario IDs → sheet IDs) can't be read here, and they must never be edited or committed as stubs.
 - The only calendar event right now is the test registration in `GameCalendar.Start()` (`RegisterEvent(4, 8, "Test", "Test_001")`, which runs only on the start date). Real events are meant to be registered the same way.
-- `ScenarioManager.cs` has `using UnityEditor.SearchService;` — an editor-only namespace that will break player builds; remove it if a build is needed.
+- Never add `using UnityEditor...` or `Microsoft.Unity.VisualStudio.Editor` to runtime scripts (IDE auto-import adds them); they break player builds. Wrap editor-only code in `#if UNITY_EDITOR`.
 - `GameView.OnViewOpened` currently always plays `"Test_001"` before the calendar event scenario (development scaffolding).
 - Always move/rename assets together with their `.meta` files.

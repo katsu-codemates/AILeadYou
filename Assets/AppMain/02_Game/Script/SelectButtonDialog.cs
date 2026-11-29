@@ -68,7 +68,7 @@ public class SelectButtonDialog : MonoBehaviour
         catch( System.OperationCanceledException e )
         {
             Debug.Log( "CreateButtons キャンセル。" );
-            throw e;
+            throw;
         }
     }
 
@@ -90,6 +90,8 @@ public class SelectButtonDialog : MonoBehaviour
         }
 
         await UniTask.WhenAll( tasks );
+        // 閉じたボタンは破棄されるので、リストからも外す(残すと次回のCloseで破棄済みのボタンに触れて例外になる).
+        buttons.Clear();
         bgTransition.gameObject.SetActive( false );
         response = -1;
     }

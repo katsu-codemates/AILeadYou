@@ -30,10 +30,18 @@ public class ScenarioManager : MonoBehaviour
     // シナリオ開始
     public async UniTask StartScenario(string scenarioId)
     {
+        if (scenarioConfig == null)
+        {
+            Debug.LogError("ScenarioConfigが設定されていません。");
+            await OnScenarioEnd();
+            return;
+        }
         currentNode = scenarioConfig.GetScenarioNode(scenarioId);
         if (currentNode == null)
         {
+            // 見つからない場合は画面が止まらないよう育成画面へ戻る.
             Debug.LogError($"シナリオが見つかりません: {scenarioId}");
+            await OnScenarioEnd();
             return;
         }
 
@@ -49,6 +57,13 @@ public class ScenarioManager : MonoBehaviour
         {
             // スプレッドシートからデータを読み込み
             var data = await spreadSheetReader.LoadSpreadSheet(currentNode.sheetId, currentNode.sheetName);
+            if (data == null || data.Count == 0)
+            {
+                // 読み込めなかった場合は止まらずに育成画面へ戻る.
+                Debug.LogError($"シナリオ {currentNode.scenarioId} (sheet={currentNode.sheetName}) のデータを読み込めませんでした。シナリオを終了します。");
+                await OnScenarioEnd();
+                return;
+            }
             
             // 背景設定
             await talkWindow.SetBg(data[0].Place, true);

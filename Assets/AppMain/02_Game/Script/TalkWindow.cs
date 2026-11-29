@@ -240,7 +240,7 @@ public class TalkWindow : MonoBehaviour
         catch (System.OperationCanceledException e)
         {
             Debug.Log("TalkStart キャンセル。");
-            throw e;
+            throw;
         }
     }
 
@@ -332,10 +332,15 @@ public class TalkWindow : MonoBehaviour
     // -----------------------------------------------------------------
     void ExecuteSoundEffect(string soundEffectString)
     {
-        var se = seData.GetAudioClip(soundEffectString);
-
-        if (soundEffectString == "")
+        if (string.IsNullOrEmpty(soundEffectString))
         {
+            return;
+        }
+
+        var se = seData.GetAudioClip(soundEffectString);
+        if (se == null)
+        {
+            Debug.LogError($"効果音が見つかりません: \"{soundEffectString}\" (SoundEffectDataの名前を確認してください)");
             return;
         }
 
@@ -515,7 +520,7 @@ public class TalkWindow : MonoBehaviour
         catch (System.OperationCanceledException e)
         {
             Debug.Log("SetCharactor キャンセル。");
-            throw e;
+            throw;
         }
     }
 
@@ -525,10 +530,14 @@ public class TalkWindow : MonoBehaviour
     public async UniTask SetBg(string place, bool isImmediate)
     {
         var sp = bgData.GetSprite(place);
+        if (sp == null)
+        {
+            Debug.LogError($"背景が見つかりません: \"{place}\" (BackgroundDataの名前を確認してください)");
+            return;
+        }
         bgTransition.gameObject.SetActive(true);
 
-        var currentBg = bgImage.sprite.name;
-        if (currentBg == sp.name)
+        if (bgImage.sprite == sp)
         {
             Debug.Log("同じ背景なので変更をスキップします。");
             return;
@@ -545,7 +554,7 @@ public class TalkWindow : MonoBehaviour
             catch (System.OperationCanceledException e)
             {
                 Debug.Log("SetBg キャンセル。");
-                throw e;
+                throw;
             }
         }
         else
@@ -577,12 +586,8 @@ public class TalkWindow : MonoBehaviour
 
             Debug.Log("BGM読み込み開始: " + bgmString);
 
-            // BGMデータ取得を非同期で実行
-            AudioClip bgm = null;
-            await UniTask.RunOnThreadPool(() =>
-            {
-                bgm = bgmData.GetBGM(bgmString);
-            });
+            // BGMデータ取得(リストから名前で探すだけなので、別スレッドに出す必要はない)
+            AudioClip bgm = bgmData.GetBGM(bgmString);
 
             if (bgm == null)
             {
@@ -606,29 +611,9 @@ public class TalkWindow : MonoBehaviour
                 bgmAudioSouce.Stop();
             }
 
-            if (isImmediate == false)
-            {
-                try
-                {
-
-                    // AudioClipを設定
-                    await UniTask.SwitchToMainThread();
-                    bgmAudioSouce.clip = bgm;
-                    await UniTask.NextFrame();
-
-                }
-                catch (System.OperationCanceledException e)
-                {
-                    Debug.Log("SetBGM キャンセル。");
-                    throw e;
-                }
-            }
-            else
-            {
-                await UniTask.SwitchToMainThread();
-                bgmAudioSouce.clip = bgm;
-                await UniTask.NextFrame();
-            }
+            // AudioClipを設定
+            bgmAudioSouce.clip = bgm;
+            await UniTask.NextFrame();
 
             // BGM再生
             if (bgmAudioSouce.clip != null)

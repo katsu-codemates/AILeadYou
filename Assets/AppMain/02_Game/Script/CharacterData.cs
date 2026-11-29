@@ -78,6 +78,11 @@ public class CharacterData : ScriptableObject
         else
         {
             var param = GetParameterFromNumber(characterNumber);
+            if (param == null)
+            {
+                Debug.LogError($"キャラ番号 {characterNumber} がCharacterDataに登録されていません。");
+                return "";
+            }
             return param.DisplayName;
         }
     }
@@ -102,11 +107,13 @@ public class CharacterData : ScriptableObject
     // -----------------------------------------------------------------------
     public Sprite GetCharacterSprite( string dataString )
     {
+        if( string.IsNullOrEmpty( dataString ) ) return null;
+
         string[] numAndEmo = dataString.Split('|');
-        // 先頭の一文字抜き出し.
+        // キャラ番号.
         string num = numAndEmo[0];
-        // 先頭の一文字以外.
-        string emo = numAndEmo[1];
+        // 表情(「番号|表情」の形でない場合は表情なし扱い).
+        string emo = numAndEmo.Length >= 2 ? numAndEmo[1] : "";
  
         if( num != "0" && num != "1" && num != "2" && num != "3" )
         {
@@ -115,6 +122,11 @@ public class CharacterData : ScriptableObject
         }
  
         Parameter param = GetParameterFromNumber( num );
+        if( param == null )
+        {
+            Debug.LogError( $"キャラ番号 {num} がCharacterDataに登録されていません。" + dataString );
+            return null;
+        }
         EmotionType emotion = GetEmotionType( emo );
         Sprite sprite = param.GetEmotionSprite( emotion );
  

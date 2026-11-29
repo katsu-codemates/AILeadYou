@@ -168,7 +168,7 @@ public class UITransition : MonoBehaviour
         catch (System.OperationCanceledException e)
         {
             Debug.Log("キャンセルされました。" + e);
-            throw e;
+            throw;
         }
 
     }
@@ -194,7 +194,7 @@ public class UITransition : MonoBehaviour
         catch (System.OperationCanceledException e)
         {
             Debug.Log("キャンセルされました。" + e);
-            throw e;
+            throw;
         }
 
     }

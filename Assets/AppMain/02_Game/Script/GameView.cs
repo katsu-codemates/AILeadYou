@@ -13,7 +13,8 @@ public class GameView : ViewBase
     // シナリオマネージャー
     [SerializeField] ScenarioManager scenarioManager = null;
 
-    private bool isPlayingEventScenario = false;
+    // ホームから開始したときに流すオープニングのシナリオID.
+    [SerializeField] string OpeningScenarioId = "Test_001";
 
     void Start()
     {
@@ -23,19 +24,24 @@ public class GameView : ViewBase
     // -------------------------------------------------------
     // ビューオープン時コール.
     // -------------------------------------------------------
-    public override async void OnViewOpened()
+    public override void OnViewOpened()
     {
         base.OnViewOpened();
-        // シナリオ開始（シナリオIDを指定するだけ）
-        await scenarioManager.StartScenario("Test_001");
-        // GameSceneが読み込まれた時、イベントシナリオがあるかチェック
-        if (!string.IsNullOrEmpty(GameCalendar.CurrentEventScenarioId))
+        PlayScenario().Forget();
+    }
+
+    // -------------------------------------------------------
+    // 再生するシナリオを決めて再生する.
+    // カレンダーのイベントから来た場合はそのシナリオ、ホームから来た場合はオープニング.
+    // -------------------------------------------------------
+    async UniTaskVoid PlayScenario()
+    {
+        string scenarioId = GameCalendar.CurrentEventScenarioId;
+        if (string.IsNullOrEmpty(scenarioId))
         {
-            isPlayingEventScenario = true;
-            await scenarioManager.StartScenario(GameCalendar.CurrentEventScenarioId);
-            
+            scenarioId = OpeningScenarioId;
         }
-        
+        await scenarioManager.StartScenario(scenarioId);
     }
 
     // -------------------------------------------------------

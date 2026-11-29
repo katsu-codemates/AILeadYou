@@ -24,9 +24,9 @@ Third-party libraries: UniTask (git package), DOTween (`Assets/Plugins/Demigiant
 - `UITransition` (CanvasGroup fade) is fetched by `GetComponent` on the view.
 
 ### Day loop (`99_Common/Script/DayManager`)
-- `GameCalendar` is a `DontDestroyOnLoad` singleton (`GameCalendar.Instance`) that owns the current date. Weekends/holidays are "operable"; `AdvanceToNextDay()` auto-skips weekdays by calling `TrainingView.ExecuteRandomWeekdayAction()` and waiting for `OnWeekdayActionComplete()`.
-- Events are registered per date (`RegisterEvent(month, day, name, scenarioId)`). When one fires, `TriggerEvent` sets the static `GameCalendar.CurrentEventScenarioId` and loads `02_Game`; `GameView.OnViewOpened` reads that ID and plays the scenario; `ScenarioManager.OnScenarioEnd` returns to `03_Training` and calls `GameCalendar.Instance.EndEvent()`, which resumes weekday auto-progress.
-- Because `GameCalendar` persists across scenes but holds a serialized `TrainingView` reference, watch out for stale references after scene reloads.
+- `GameCalendar` lives on the `TrainingView` GameObject in `03_Training` (not persistent; it is rebuilt each time the scene loads). `GameCalendar.Instance` is the current scene's instance. State that must survive scene changes goes through `SaveData` (`CurrentDateString`, `HandledEventDateString`) or the static `GameCalendar.CurrentEventScenarioId`. Do not add `DontDestroyOnLoad` / duplicate-destroy logic: the object is not a root, and destroying it would destroy `TrainingView`.
+- Weekends/holidays are "operable". `TrainingView.OnViewOpened` loads the save and calls `ResumeProgress()`, which fires a pending event for the day or auto-skips weekdays (calling `TrainingView.ExecuteRandomWeekdayAction()` and waiting for `OnWeekdayActionComplete()`). `AdvanceToNextDay()` moves one day then calls `ResumeProgress()`; both refuse to run while progress is already running.
+- Events are registered per date in `RegisterDefaultEvents()` (`RegisterEvent(month, day, name, scenarioId)`), every time the calendar wakes. When one fires, `TriggerEvent` marks the date handled, sets `CurrentEventScenarioId` and loads `02_Game`. `GameView` plays that scenario, or the opening (`OpeningScenarioId`, default `Test_001`) when there is none (new game from Home). `ScenarioManager.OnScenarioEnd` calls `GameCalendar.ClearCurrentEvent()` and returns to `03_Training`.
 
 ### Scenario playback (`99_Common/Script/ScenarioManager` + `02_Game/Script`)
 - `ScenarioConfig` (ScriptableObject, e.g. `02_Game/Scenarios/OpeningScenario.asset`) maps `scenarioId` → `ScenarioNode { sheetId, sheetName, nextScenarioIds[] }`. Branching: the first choice index made during a node selects `nextScenarioIds[choice]`; with no choice and exactly one next ID it continues linearly.
@@ -43,7 +43,6 @@ Third-party libraries: UniTask (git package), DOTween (`Assets/Plugins/Demigiant
 
 ## Gotchas
 - `*.asset` and `*.ttf` are stored in **Git LFS** (`.gitattributes`). That covers every ScriptableObject (`ScenarioConfig`, `BGMData`, `SoundEffectData`, `BackgroundData`, `CharacterData` assets) and all of `ProjectSettings/*.asset`, including Build Settings. In the cloud container `git lfs pull` is refused, so these files are only pointer stubs: their contents (e.g. scenario IDs → sheet IDs) can't be read here, and they must never be edited or committed as stubs.
-- The only calendar event right now is the test registration in `GameCalendar.Start()` (`RegisterEvent(4, 8, "Test", "Test_001")`, which runs only on the start date). Real events are meant to be registered the same way.
+- The only calendar event right now is the test registration in `GameCalendar.RegisterDefaultEvents()` (`RegisterEvent(4, 8, "Test", "Test_001")`). Moving event definitions to data is planned.
 - Never add `using UnityEditor...` or `Microsoft.Unity.VisualStudio.Editor` to runtime scripts (IDE auto-import adds them); they break player builds. Wrap editor-only code in `#if UNITY_EDITOR`.
-- `GameView.OnViewOpened` currently always plays `"Test_001"` before the calendar event scenario (development scaffolding).
 - Always move/rename assets together with their `.meta` files.

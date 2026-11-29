@@ -59,7 +59,8 @@ public class TrainingView : ViewBase
         base.OnViewOpened();
         saveData = Load();
         LoadParameters();
-        StartCoroutine(gameCalendar.SkipToNextOperableDayCoroutine());
+        // その日のイベントや平日の自動進行を再開する.
+        gameCalendar.ResumeProgress();
     }
 
     // --------------------------------------------
@@ -127,7 +128,7 @@ public class TrainingView : ViewBase
         saveData.Intelligence = playerParameter.Intelligence;
         saveData.Stress = playerParameter.Stress;
         saveData.Addiction = playerParameter.Addiction;
-        saveData.CurrentDateTime = gameCalendar.CurrentDate;
+        gameCalendar.SaveDate(saveData);
     }
 
     // --------------------------------------------

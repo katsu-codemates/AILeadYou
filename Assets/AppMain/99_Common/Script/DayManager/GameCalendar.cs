@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
+using Cysharp.Threading.Tasks;
 
 /// <summary>
 /// ゲーム内の日付管理を行うクラス
@@ -11,19 +12,29 @@ using TMPro;
 public class GameCalendar : MonoBehaviour
 {
     #region シングルトン
+    /// <summary>
+    /// 現在のシーンにあるカレンダー.
+    /// TrainingViewと同じGameObjectに付いているため、シーンをまたいでは残らない(03_Trainingを開くたびに作り直される).
+    /// 日付などの状態はセーブデータ経由で引き継ぐ.
+    /// </summary>
     public static GameCalendar Instance { get; private set; }
 
     private void Awake()
     {
-        if (Instance == null)
-        {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
+        // DontDestroyOnLoadはルートのGameObjectにしか効かず、ここはCanvas配下なので使わない.
+        // (重複時にDestroy(gameObject)するとTrainingViewごと消えてしまう)
+        Instance = this;
+
+        // セーブデータを読み込むまでの仮の日付.
+        currentDate = new DateTime(GAME_YEAR, START_MONTH, START_DAY);
+
+        // イベントは日付に関係なく毎回登録する.
+        RegisterDefaultEvents();
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
     #endregion
 
@@ -100,6 +111,12 @@ public class GameCalendar : MonoBehaviour
     private bool isEventOccurring = false;
 
     /// <summary>
+    /// 最後にイベントを発生させた日付(同じ日のイベントを二重に発生させないため).
+    /// セーブデータに保存してシーン遷移後も引き継ぐ.
+    /// </summary>
+    private DateTime? handledEventDate = null;
+
+    /// <summary>
     /// 現在の日にイベントが発生中かどうかを取得
     /// </summary>
     public bool IsEventOccurring => isEventOccurring;
@@ -112,6 +129,11 @@ public class GameCalendar : MonoBehaviour
     /// 平日の自動進行中かどうか
     /// </summary>
     private bool isAutoProgressing = false;
+
+    /// <summary>
+    /// 日付進行コルーチンが実行中かどうか(二重起動防止用)
+    /// </summary>
+    private bool isProgressRunning = false;
 
     /// <summary>
     /// 平日の演出が完了したかどうか
@@ -140,20 +162,24 @@ public class GameCalendar : MonoBehaviour
     #region 初期化
     private void Start()
     {
-        
-        if (CurrentMonth == 4 && CurrentDay == 5)
-        {
-            // ゲーム開始日を設定(2025年4月5日)
-            currentDate = new DateTime(GAME_YEAR, START_MONTH, START_DAY);
-            Debug.Log($"ゲーム開始日: {CurrentDateString}");
-            dateText.text = CurrentDateString;
-            RegisterEvent(4, 8, "Test", "Test_001");
-        }
-        else
-        {
-            // Debug.Log(HasEventOnDate(currentDate) +","+ IsOperableDay(currentDate) + "," + IsJapaneseHoliday(currentDate));
-            // StartCoroutine(SkipToNextOperableDayCoroutine());
-        }
+        UpdateDateText();
+    }
+
+    /// <summary>
+    /// 日付イベントの登録.
+    /// TODO: 本番のイベントはデータ(ScriptableObject)で定義する形に移行する.
+    /// </summary>
+    private void RegisterDefaultEvents()
+    {
+        RegisterEvent(4, 8, "Test", "Test_001");
+    }
+
+    /// <summary>
+    /// 日付表示の更新
+    /// </summary>
+    private void UpdateDateText()
+    {
+        if (dateText != null) dateText.text = CurrentDateString;
     }
     #endregion
 
@@ -172,12 +198,32 @@ public class GameCalendar : MonoBehaviour
             return;
         }
 
+        // 自動進行中は進めない(ボタン連打などでの二重進行を防ぐ)
+        if (isProgressRunning)
+        {
+            Debug.LogWarning("日付の自動進行中のため、日付を進められません");
+            return;
+        }
+
         // 次の日へ進む
         currentDate = currentDate.AddDays(1);
-        dateText.text = CurrentDateString;
+        UpdateDateText();
         Debug.Log($"日付が進みました: {CurrentDateString}");
 
         // 平日の場合、次の操作可能日まで自動で進む
+        ResumeProgress();
+    }
+
+    /// <summary>
+    /// 現在の日付から進行を再開する.
+    /// その日にイベントがあれば発生させ、平日なら次の操作可能日まで自動で進む.
+    /// (03_Trainingを開いたときと、日付を進めたときに呼ばれる)
+    /// </summary>
+    public void ResumeProgress()
+    {
+        if (isProgressRunning) return;
+        // StartCoroutineは最初のyieldまで同期的に実行されるので、フラグは先に立てる.
+        isProgressRunning = true;
         StartCoroutine(SkipToNextOperableDayCoroutine());
     }
 
@@ -185,60 +231,60 @@ public class GameCalendar : MonoBehaviour
     /// 次の操作可能日(土日祝)まで自動でスキップする
     /// 途中でイベントが発生した場合は、その日で停止する
     /// </summary>
-    public IEnumerator SkipToNextOperableDayCoroutine()
+    private IEnumerator SkipToNextOperableDayCoroutine()
     {
         // イベントチェック
-        if (HasEventOnDate(currentDate))
+        if (HasPendingEvent(currentDate))
         {
             // イベントが登録されている場合、イベントを発生させる
+            isProgressRunning = false;
             TriggerEvent();
             yield break;
         }
 
         // 現在の日が操作可能であればスキップしない
-        if (IsOperableDay(currentDate) || HasEventOnDate(currentDate))
+        if (IsOperableDay(currentDate))
         {
+            isProgressRunning = false;
             yield break;
         }
-
-
-        // isSuggestedTopicDecided = false;
-        // StartCoroutine(trainingView.DecideSuggestedTopic());
-        // yield return new WaitUntil(() => isSuggestedTopicDecided);
 
         // 平日の自動進行開始
         isAutoProgressing = true;
 
         // 操作可能日またはイベント発生日に到達するまでループ
-        while (!IsOperableDay(currentDate) && !HasEventOnDate(currentDate))
+        while (!IsOperableDay(currentDate) && !HasPendingEvent(currentDate))
         {
             Debug.Log($"平日自動進行中: {CurrentDateString}");
+
+            // 演出完了フラグは行動を実行する前に下ろす(行動が同期的に完了を通知する場合があるため)
+            isWeekdayActionComplete = false;
 
             // TrainingViewからランダムに行動を選択して実行
             trainingView.ExecuteRandomWeekdayAction();
 
             // 演出完了を待つ
-            isWeekdayActionComplete = false;
             yield return new WaitUntil(() => isWeekdayActionComplete);
 
             // 次の日へ進む
             currentDate = currentDate.AddDays(1);
             Debug.Log($"平日が進みました: {CurrentDateString}");
-            dateText.text = CurrentDateString;
+            UpdateDateText();
         }
 
         // 平日の自動進行終了
         isAutoProgressing = false;
+        isProgressRunning = false;
 
         // 最終的な日付をログ出力
-        if (IsOperableDay(currentDate))
-        {
-            Debug.Log($"操作可能日に到達: {CurrentDateString}");
-        }
-        else if (HasEventOnDate(currentDate))
+        if (HasPendingEvent(currentDate))
         {
             Debug.Log($"イベント発生日に到達: {CurrentDateString}");
             TriggerEvent();
+        }
+        else
+        {
+            Debug.Log($"操作可能日に到達: {CurrentDateString}");
         }
     }
 
@@ -299,7 +345,7 @@ public class GameCalendar : MonoBehaviour
     /// <summary>
     /// イベントを発生させてGameSceneに移動
     /// </summary>
-    private async void TriggerEvent()
+    private void TriggerEvent()
     {
         EventData eventData = GetEventData(currentDate);
         if (eventData == null)
@@ -309,28 +355,40 @@ public class GameCalendar : MonoBehaviour
         }
 
         isEventOccurring = true;
+        // 先に「この日のイベントは処理済み」にしておく(シーン遷移時のセーブに含めるため)
+        handledEventDate = currentDate.Date;
         Debug.Log($"イベント発生：{CurrentDateString} - {eventData.eventName}");
         CurrentEventScenarioId = eventData.scenarioId;
 
-
-        await trainingView.Scene.ChangeScene("02_Game");
+        trainingView.Scene.ChangeScene("02_Game").Forget();
     }
 
     /// <summary>
-    /// 現在のイベントが終了したことを通知する
-    /// (イベント終了後、平日の自動進行を再開する)
+    /// イベントのシナリオが終わったことを記録する(02_Gameから呼ぶ).
+    /// 03_Trainingに戻ると、TrainingViewが ResumeProgress() で進行を再開する.
+    /// </summary>
+    public static void ClearCurrentEvent()
+    {
+        CurrentEventScenarioId = null;
+    }
+
+    /// <summary>
+    /// 現在のイベントを終了扱いにして進行を再開する(デバッグ用)
     /// </summary>
     public void EndEvent()
     {
         isEventOccurring = false;
-        CurrentEventScenarioId = null;
+        ClearCurrentEvent();
         Debug.Log($"イベント終了: {CurrentDateString}");
+        ResumeProgress();
+    }
 
-        // イベント終了後、平日であれば次の操作可能日まで自動で進む
-        if (!IsOperableDay(currentDate))
-        {
-            StartCoroutine(SkipToNextOperableDayCoroutine());
-        }
+    /// <summary>
+    /// 指定した日付に、まだ発生していないイベントがあるかチェック
+    /// </summary>
+    private bool HasPendingEvent(DateTime date)
+    {
+        return HasEventOnDate(date) && handledEventDate != date.Date;
     }
 
     /// <summary>
@@ -637,7 +695,14 @@ public class GameCalendar : MonoBehaviour
     public void LoadDate(SaveData saveData)
     {
         currentDate = saveData.CurrentDateTime;
-        dateText.text = CurrentDateString;
+        handledEventDate = saveData.HandledEventDateTime;
+        UpdateDateText();
+    }
+
+    public void SaveDate(SaveData saveData)
+    {
+        saveData.CurrentDateTime = currentDate;
+        saveData.HandledEventDateTime = handledEventDate;
     }
     #endregion
 

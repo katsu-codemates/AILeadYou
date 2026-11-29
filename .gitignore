@@ -12,3 +12,5 @@
 *.apk
 *.aab
 *.unitypackage
+.mcp.json
+.ai-game-dev/

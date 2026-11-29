@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,10 +17,10 @@ public class SerializableDateTime
     {
         get
         {
-            Debug.Log(dateTimeString);
-            return DateTime.Parse(dateTimeString);
+            // 端末の地域設定に左右されないよう、書式とカルチャを固定して読む.
+            return DateTime.ParseExact(dateTimeString, "yyyy/MM/dd", CultureInfo.InvariantCulture);
         }     
-        set => dateTimeString = value.ToString("yyyy/MM/dd");
+        set => dateTimeString = value.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
     }
 }
 
@@ -36,6 +37,8 @@ public class SaveData
     public float Stress;
     public float Addiction;
     public string CurrentDateString = "2025/04/05";
+    // 最後にイベントを発生させた日付(未発生なら空文字).
+    public string HandledEventDateString = "";
     public DateTime CurrentDateTime
     {
         get
@@ -45,7 +48,20 @@ public class SaveData
         }
         set
         {
-            CurrentDateString = value.ToString("yyyy/MM/dd");
+            CurrentDateString = value.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+        }
+    }
+
+    public DateTime? HandledEventDateTime
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(HandledEventDateString)) return null;
+            return new SerializableDateTime(HandledEventDateString).DateTimeValue;
+        }
+        set
+        {
+            HandledEventDateString = value.HasValue ? value.Value.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) : "";
         }
     }
 }

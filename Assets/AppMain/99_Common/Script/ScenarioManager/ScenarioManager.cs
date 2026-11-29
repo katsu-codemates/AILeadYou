@@ -2,7 +2,6 @@ using System;
 using UnityEngine;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
-using System.Threading.Tasks;
 
 
 // シナリオノード（1つのシナリオシーンを表現）
@@ -115,11 +114,13 @@ public class ScenarioManager : MonoBehaviour
     }
     
     // シナリオ終了時の処理
-    private async Task OnScenarioEnd()
-    {Debug.Log("シナリオが終了しました");
+    private async UniTask OnScenarioEnd()
+    {
+        Debug.Log("シナリオが終了しました");
+        // イベントは終了済みにしてから育成画面へ戻る.
+        // 進行の再開は03_TrainingのTrainingView.OnViewOpenedが行う.
+        GameCalendar.ClearCurrentEvent();
         await gameView.Scene.ChangeScene("03_Training");
-
-        GameCalendar.Instance.EndEvent();
     }
 }
 

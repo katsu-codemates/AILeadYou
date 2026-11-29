@@ -21,13 +21,13 @@ public class TrainingAnimaition : MonoBehaviour
     // ボタンブロッカー
     [SerializeField] GameObject ButtonBlocker = null;
 
-    public async UniTask Animate(float trainingResult, UnityAction onCompleted = null)
+    public async UniTask Animate(float trainingResult, UnityAction onCompleted = null, CancellationToken token = default)
     {
         ButtonBlocker.SetActive(true);
         characterRect.rotation = Quaternion.Euler(0f, 0f, -25f);
-        await UniTask.Delay((int)300f);
+        await UniTask.Delay(300, cancellationToken: token);
         characterRect.rotation = Quaternion.Euler(0f, 0f, 25f);
-        await UniTask.Delay((int)300f);
+        await UniTask.Delay(300, cancellationToken: token);
 
         characterRect.rotation = Quaternion.Euler(0f, 0f, 0f);
         assinmentText.gameObject.SetActive(true);
@@ -57,7 +57,7 @@ public class TrainingAnimaition : MonoBehaviour
             default: Debug.LogWarning("不正な確率番号"); break;
         }
 
-        await UniTask.Delay((int)300f);
+        await UniTask.Delay(300, cancellationToken: token);
         characterImage.color = new Color(0f, 0f, 0f, 1f);
         assinmentText.gameObject.SetActive(false);
         ButtonBlocker.SetActive(false);
@@ -77,11 +77,14 @@ public class TrainingAnimaition : MonoBehaviour
         
         try
         {
-            await Animate(trainingResult);
+            await Animate(trainingResult, null, cancellation.Token);
         }
-        catch (System.OperationCanceledException e)
+        catch (System.OperationCanceledException)
         {
-            Debug.Log("アニメーションキャンセル:" + e);
+            // 画面が破棄された・次の演出で上書きされた場合. 呼び出し元にも中断を伝える(破棄済みの画面を触らないように).
+            Debug.Log("アニメーションキャンセル");
+            if (ButtonBlocker != null) ButtonBlocker.SetActive(false);
+            throw;
         }
     }
 

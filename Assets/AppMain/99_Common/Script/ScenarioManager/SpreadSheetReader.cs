@@ -17,6 +17,9 @@ public class SpreadSheetReader : MonoBehaviour
     // ---------------------------------------------------
     // 仮設置
     string UserName = "山田太郎";
+
+    // シートの列数(Place, Name, Talk, Left, Center, Right, Effect, soundEffect, BGM).
+    const int COLUMN_COUNT = 9;
     // ---------------------------------------------------
 
 
@@ -34,20 +37,24 @@ public class SpreadSheetReader : MonoBehaviour
     {
         Debug.Log("読み込み開始");
         UnityWebRequest request = UnityWebRequest.Get("https://docs.google.com/spreadsheets/d/" + id + "/gviz/tq?tqx=out:csv&sheet=" + name);
-        await request.SendWebRequest();
-
-        if (request.result == UnityWebRequest.Result.ProtocolError || request.result == UnityWebRequest.Result.ConnectionError)
+        try
         {
-            Debug.Log(request.error);
+            await request.SendWebRequest();
+        }
+        catch (UnityWebRequestException e)
+        {
+            // UniTaskでは通信エラー時にresultを返さず例外になる.
+            Debug.LogError($"スプレッドシートの読み込みに失敗しました: sheet={name} / {e.Message}");
             return null;
         }
-        else
+
+        if (request.result != UnityWebRequest.Result.Success)
         {
-            // Debug.Log("<< 全文 >>\n" + request.downloadHandler.text);
-            GetSheetData(request.downloadHandler.text);
-            var dataList = GetSheetData( request.downloadHandler.text );
-            return dataList; 
+            Debug.LogError($"スプレッドシートの読み込みに失敗しました: sheet={name} / {request.error}");
+            return null;
         }
+
+        return GetSheetData( request.downloadHandler.text );
     }
 
     // ---------------------------------------------------------------------------------
@@ -81,10 +88,15 @@ public class SpreadSheetReader : MonoBehaviour
                 }
 
                 // 奇数のまま１行が終わった場合その行のみで完結していないので、一旦resultをリセットしてlineに次の行も読み込む.
-                if (count == 0 || count % 2 == 1)
+                // (" が1つもない行はそのまま1行として扱う. 以前はここで次の行を読み続け、最終行で無限ループになり得た)
+                if (count % 2 == 1)
                 {
+                    string next = reader.ReadLine();
+                    // ファイルの終わりに来た場合は、閉じていないセルのまま打ち切る.
+                    if (next == null) break;
+
                     line += "<br>";
-                    line += reader.ReadLine();
+                    line += next;
 
                     result = "";
                 }
@@ -104,9 +116,20 @@ public class SpreadSheetReader : MonoBehaviour
 // チェックポイント
         string log = "";
         List<StoryData> storys = new List<StoryData>();
-        foreach( var line in cells )
+        int rowNumber = 1; // 1行目はラベル.
+        foreach( var rawLine in cells )
         {
+            rowNumber++;
             var data = new StoryData();
+
+            // 列が足りない行は空のセルで埋める(末尾の空セルが省略されていても読めるように).
+            var line = rawLine;
+            if( line.Length < COLUMN_COUNT )
+            {
+                Debug.LogWarning( $"{rowNumber}行目の列数が{line.Length}です({COLUMN_COUNT}列必要)。足りない列は空として読みます。" );
+                line = new string[ COLUMN_COUNT ];
+                for( int i = 0; i < COLUMN_COUNT; i++ ) line[ i ] = i < rawLine.Length ? rawLine[ i ] : "";
+            }
  
             // 最初最後の囲みを消して、コンマ、改行などを元に戻す。
             var trim0 = line[ 0 ].TrimStart( '"' ).TrimEnd( '"' );

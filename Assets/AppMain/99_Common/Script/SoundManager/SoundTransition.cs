@@ -130,7 +130,7 @@ public class SoundTransition : MonoBehaviour
         catch (System.OperationCanceledException e)
         {
             Debug.Log("キャンセルされました。" + e);
-            throw e;
+            throw;
         }
 
     }
@@ -156,7 +156,7 @@ public class SoundTransition : MonoBehaviour
         catch (System.OperationCanceledException e)
         {
             Debug.Log("キャンセルされました。" + e);
-            throw e;
+            throw;
         }
 
     }

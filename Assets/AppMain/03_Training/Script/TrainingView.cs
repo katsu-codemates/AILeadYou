@@ -48,6 +48,9 @@ public class TrainingView : ViewBase
 
     // 地図
     [SerializeField] GameObject map = null;
+
+    // 行動(トレーニングの演出など)の実行中かどうか
+    bool isActionRunning = false;
     // メール画面
     [SerializeField] GameObject mailMenu = null;
 
@@ -176,6 +179,7 @@ public class TrainingView : ViewBase
     // ============================================
     private async UniTask ExecuteTraining(UnityAction parameterChanges, string logMessage)
     {
+        isActionRunning = true;
         CommonEventBefore();
         float trainingResult = TrainingAssignment();
         switch (trainingResult)
@@ -186,9 +190,16 @@ public class TrainingView : ViewBase
             case 3: gotParam = 10f; break;
             default: Debug.LogWarning("不正な確率"); break;
         }
-        await trainingAnimaition.AnimationWait(trainingResult);
-        parameterChanges?.Invoke();
-        Debug.Log(logMessage);
+        try
+        {
+            await trainingAnimaition.AnimationWait(trainingResult);
+            parameterChanges?.Invoke();
+            Debug.Log(logMessage);
+        }
+        finally
+        {
+            isActionRunning = false;
+        }
         CommonEventAfter();
     }
 
@@ -229,19 +240,19 @@ public class TrainingView : ViewBase
         {
             case 0:
                 Debug.Log("平日行動: 芸能・エンタメ");
-                OnSearchEntertainmentButtonClicked();
+                SearchEntertainment().Forget();
                 break;
             case 1:
                 Debug.Log("平日行動: 事件・事故");
-                OnSearchIncidentButtonClicked();
+                SearchIncident().Forget();
                 break;
             case 2:
                 Debug.Log("平日行動: 政治・経済");
-                OnSearchPoliticsButtonClicked();
+                SearchPolitics().Forget();
                 break;
             case 3:
                 Debug.Log("平日行動: テクノロジー");
-                OnSearchTechnologyButtonClicked();
+                SearchTechnology().Forget();
                 break;
             default:
                 Debug.LogWarning("不正な行動番号");
@@ -253,7 +264,12 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     // 芸能・エンタメを調べる.
     // --------------------------------------------
-    public async void OnSearchEntertainmentButtonClicked()
+    public void OnSearchEntertainmentButtonClicked()
+    {
+        if (!CanAcceptPlayerAction()) return;
+        SearchEntertainment().Forget();
+    }
+    private async UniTask SearchEntertainment()
     {
         trainingMenuText.text = "芸能・エンタメを調べる";
         await ExecuteTraining(() =>
@@ -270,7 +286,12 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     // 事件・事故を調べる.
     // --------------------------------------------
-    public async void OnSearchIncidentButtonClicked()
+    public void OnSearchIncidentButtonClicked()
+    {
+        if (!CanAcceptPlayerAction()) return;
+        SearchIncident().Forget();
+    }
+    private async UniTask SearchIncident()
     {
         trainingMenuText.text = "事件・事故を調べる";
         await ExecuteTraining(() =>
@@ -288,7 +309,12 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     // 政治・経済を調べる.
     // --------------------------------------------
-    public async void OnSearchPoliticsButtonClicked()
+    public void OnSearchPoliticsButtonClicked()
+    {
+        if (!CanAcceptPlayerAction()) return;
+        SearchPolitics().Forget();
+    }
+    private async UniTask SearchPolitics()
     {
         trainingMenuText.text = "政治・経済を調べる";
         await ExecuteTraining(() =>
@@ -305,7 +331,12 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     // テクノロジーを調べる.
     // --------------------------------------------
-    public async void OnSearchTechnologyButtonClicked()
+    public void OnSearchTechnologyButtonClicked()
+    {
+        if (!CanAcceptPlayerAction()) return;
+        SearchTechnology().Forget();
+    }
+    private async UniTask SearchTechnology()
     {
         trainingMenuText.text = "テクノロジーを調べる";
         await ExecuteTraining(() =>
@@ -324,6 +355,7 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     public void OnGoOutButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         map.gameObject.SetActive(true);
     }
     public void OnCloseMapButtonClicked()
@@ -332,6 +364,7 @@ public class TrainingView : ViewBase
     }
     public void OnSalonButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         playerParameter.IncreaseAppearance(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
@@ -339,6 +372,7 @@ public class TrainingView : ViewBase
     }
     public void OnAmusementParkButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         playerParameter.IncreaseToughness(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
@@ -346,6 +380,7 @@ public class TrainingView : ViewBase
     }
     public void OnOrphanageButtuonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         playerParameter.IncreaseKindness(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
@@ -353,6 +388,7 @@ public class TrainingView : ViewBase
     }
     public void OnGameCenterButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         playerParameter.IncreaseIntelligence(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
@@ -360,6 +396,7 @@ public class TrainingView : ViewBase
     }
     public void OnSuperMarketButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         map.gameObject.SetActive(false);
         CommonEventAfter();
     }
@@ -368,6 +405,7 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     public void OnInviteGirlsButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         mailAppWindow.Open().Forget();
     }
     // --------------------------------------------
@@ -375,6 +413,7 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     public void OnParttimeButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         CommonEventBefore();
         trainingMenuText.text = "バイトをする";
         playerParameter.IncreaseStress(gotStress);
@@ -387,6 +426,7 @@ public class TrainingView : ViewBase
     // --------------------------------------------
     public void OnRestButtonClicked()
     {
+        if (!CanAcceptPlayerAction()) return;
         CommonEventBefore();
         trainingMenuText.text = "休息をとる";
         playerParameter.DecreaseStress(gotStress);
@@ -434,6 +474,18 @@ public class TrainingView : ViewBase
         suggestedTopic.gameObject.SetActive(false);
         suggestedTopicText.text = suggestedTopicName;
         isSuggestedTopicDecided = true;
+    }
+
+    // --------------------------------------------
+    // プレイヤーの操作を受け付けてよいか.
+    // 行動の演出中・平日の自動進行中・イベントへの移動中は受け付けない(二重操作で日付が余分に進むのを防ぐ).
+    // --------------------------------------------
+    bool CanAcceptPlayerAction()
+    {
+        if (isActionRunning) return false;
+        if (gameCalendar.IsAutoProgressing) return false;
+        if (gameCalendar.IsEventOccurring) return false;
+        return true;
     }
 
     // --------------------------------------------

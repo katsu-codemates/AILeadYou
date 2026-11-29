@@ -56,7 +56,7 @@ public class TalkButtonDialog : MonoBehaviour
         catch (System.OperationCanceledException e )
         {
             Debug.Log("CreateTalkButtons キャンセル");
-            throw e;
+            throw;
         }
     }
 
@@ -78,6 +78,8 @@ public class TalkButtonDialog : MonoBehaviour
         }
 
         await UniTask.WhenAll( tasks );
+        // 閉じたボタンは破棄されるので、リストからも外す(残すと次回のCloseで破棄済みのボタンに触れて例外になる).
+        talkButtons.Clear();
         talkWindowTransition.gameObject.SetActive( false );
         response = -1;
     }

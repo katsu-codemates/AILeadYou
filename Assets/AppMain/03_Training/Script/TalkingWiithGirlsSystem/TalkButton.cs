@@ -4,8 +4,6 @@ using UnityEngine;
 using UnityEngine.Events;
 using Cysharp.Threading.Tasks;
 using TMPro;
-using Microsoft.Unity.VisualStudio.Editor;
-using Unity.VisualScripting;
 public class TalkButton : MonoBehaviour
 {
     // トランジション

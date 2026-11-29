@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
-using Unity.VisualScripting;
 
 /// <summary>
 /// ゲーム内の日付管理を行うクラス
@@ -646,8 +645,9 @@ public class GameCalendar : MonoBehaviour
 
     /// <summary>
     /// デバッグ用: キー入力でカレンダー操作
-    /// 開発中のテスト用なので、リリース時は削除してOK
+    /// 開発中のテスト用なので、エディタと Development Build でのみ有効
     /// </summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     private void Update()
     {
         // Cキーでカレンダー表示切替
@@ -674,5 +674,6 @@ public class GameCalendar : MonoBehaviour
             EndEvent();
         }
     }
+#endif
     #endregion
 }

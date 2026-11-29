@@ -12,3 +12,5 @@
 *.apk
 *.aab
 *.unitypackage
+# Local MCP config (contains keys)
+.mcp.json

@@ -10,6 +10,7 @@ public class ScenarioConfig : ScriptableObject
     
     public ScenarioNode GetScenarioNode(string scenarioId)
     {
+        if (scenarios == null) return null;
         foreach (var node in scenarios)
         {
             if (node.scenarioId == scenarioId)

@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 
 
-// シナリオノード（1つのシナリオシーンを表現）
+// シナリオノード（分岐の設定）
+// シナリオ本文は Resources/Scenarios/<scenarioId>.csv から読むので、sheetId / sheetName は使っていない(既存アセットとの互換のため残している).
+// TODO: 分岐はシナリオのシート内に書く形へ移行予定.
 [System.Serializable]
 public class ScenarioNode
 {
@@ -17,117 +19,89 @@ public class ScenarioNode
 // シナリオ管理クラス
 public class ScenarioManager : MonoBehaviour
 {
-    [SerializeField] private SpreadSheetReader spreadSheetReader = null;
     [SerializeField] private TalkWindow talkWindow = null;
     [SerializeField] private GameView gameView = null;
 
-    // シナリオ設定ファイル（ScriptableObjectで管理）
+    // 分岐の設定（なくても再生できる。ない場合は1つのシナリオを流して終わる）
     [SerializeField] private ScenarioConfig scenarioConfig = null;
 
-    
-    private ScenarioNode currentNode = null;
-    
+    // <User> を置き換えるプレイヤー名.
+    // TODO: 名前入力とセーブに対応したら、セーブデータから取る.
+    [SerializeField] private string playerName = "山田太郎";
+
+    // 再生中のシナリオID
+    private string currentScenarioId = null;
+
     // シナリオ開始
     public async UniTask StartScenario(string scenarioId)
     {
-        if (scenarioConfig == null)
-        {
-            Debug.LogError("ScenarioConfigが設定されていません。");
-            await OnScenarioEnd();
-            return;
-        }
-        currentNode = scenarioConfig.GetScenarioNode(scenarioId);
-        if (currentNode == null)
-        {
-            // 見つからない場合は画面が止まらないよう育成画面へ戻る.
-            Debug.LogError($"シナリオが見つかりません: {scenarioId}");
-            await OnScenarioEnd();
-            return;
-        }
-
-        await PlayCurrentNode();
+        currentScenarioId = scenarioId;
+        await PlayCurrentScenario();
     }
-    
-    // 現在のノードを再生
-    private async UniTask PlayCurrentNode()
+
+    // 現在のシナリオを再生
+    private async UniTask PlayCurrentScenario()
     {
-        if (currentNode == null) return;
-        
         try
         {
-            // スプレッドシートからデータを読み込み
-            var data = await spreadSheetReader.LoadSpreadSheet(currentNode.sheetId, currentNode.sheetName);
-            if (data == null || data.Count == 0)
+            // 同梱したCSVから読み込み
+            var data = ScenarioLoader.Load(currentScenarioId, playerName);
+            if (data == null)
             {
                 // 読み込めなかった場合は止まらずに育成画面へ戻る.
-                Debug.LogError($"シナリオ {currentNode.scenarioId} (sheet={currentNode.sheetName}) のデータを読み込めませんでした。シナリオを終了します。");
+                Debug.LogError($"シナリオ {currentScenarioId} を読み込めませんでした。シナリオを終了します。");
                 await OnScenarioEnd();
                 return;
             }
-            
+
             // 背景設定
             await talkWindow.SetBg(data[0].Place, true);
-            
+
             // 会話開始
             await talkWindow.Open();
             var response = await talkWindow.TalkStart(data);
-            
-            // 次のノードへ進む
+
+            // 次のシナリオへ進む
             await ProcessResponse(response);
         }
-        catch (System.OperationCanceledException e)
+        catch (System.OperationCanceledException)
         {
-            Debug.Log($"シナリオ {currentNode.scenarioId} がキャンセルされました: {e}");
+            Debug.Log($"シナリオ {currentScenarioId} がキャンセルされました");
         }
     }
-    
+
+    // 選択結果から次のシナリオIDを決める(なければ null)
+    private string GetNextScenarioId(List<int> response)
+    {
+        var node = scenarioConfig != null ? scenarioConfig.GetScenarioNode(currentScenarioId) : null;
+        if (node == null || node.nextScenarioIds == null) return null;
+
+        if (response == null || response.Count == 0)
+        {
+            // 選択肢がなく、次が1つだけならそのまま進む
+            return node.nextScenarioIds.Length == 1 ? node.nextScenarioIds[0] : null;
+        }
+
+        // 最初の選択肢の番号で分岐
+        int choice = response[0];
+        return choice >= 0 && choice < node.nextScenarioIds.Length ? node.nextScenarioIds[choice] : null;
+    }
+
     // 選択結果を処理
     private async UniTask ProcessResponse(List<int> response)
     {
-        if (response == null || response.Count == 0)
+        string nextScenarioId = GetNextScenarioId(response);
+        if (!string.IsNullOrEmpty(nextScenarioId))
         {
-            if (currentNode.nextScenarioIds != null && currentNode.nextScenarioIds.Length == 1)
-            {
-                string nextScenarioId = currentNode.nextScenarioIds[0];
-                if (!string.IsNullOrEmpty(nextScenarioId))
-                {
-                    currentNode = scenarioConfig.GetScenarioNode(nextScenarioId);
-                    if (currentNode != null)
-                    {
-                        await PlayCurrentNode();
-                        return;
-                    }
-                }
-            }
-            
-            // 次のノードがない場合はシナリオ終了
-            await talkWindow.Close();
-            await OnScenarioEnd();
+            currentScenarioId = nextScenarioId;
+            await PlayCurrentScenario();
             return;
         }
-        
-        int choice = response[0];
-        
-        // 次のノードが存在するかチェック
-        if (currentNode.nextScenarioIds != null && choice < currentNode.nextScenarioIds.Length)
-        {
-            string nextScenarioId = currentNode.nextScenarioIds[choice];
-            if (!string.IsNullOrEmpty(nextScenarioId))
-            {
-                currentNode = scenarioConfig.GetScenarioNode(nextScenarioId);
-                if (currentNode != null)
-                {
-                    await PlayCurrentNode();
-                    return;
-                }
-            }
-        }
-        
+
         // シナリオ終了
         await talkWindow.Close();
         await OnScenarioEnd();
     }
-    
     // シナリオ終了時の処理
     private async UniTask OnScenarioEnd()
     {

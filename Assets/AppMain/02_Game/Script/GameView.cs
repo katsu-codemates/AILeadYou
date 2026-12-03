@@ -14,7 +14,7 @@ public class GameView : ViewBase
     [SerializeField] ScenarioManager scenarioManager = null;
 
     // ホームから開始したときに流すオープニングのシナリオID.
-    [SerializeField] string OpeningScenarioId = "Test_001";
+    [SerializeField] string OpeningScenarioId = "Test_01";
 
     void Start()
     {

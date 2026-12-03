@@ -171,7 +171,7 @@ public class GameCalendar : MonoBehaviour
     /// </summary>
     private void RegisterDefaultEvents()
     {
-        RegisterEvent(4, 8, "Test", "Test_001");
+        RegisterEvent(4, 8, "Test", "Test_01");
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 using Cysharp.Threading.Tasks;
+using AILeadYou.GameData;
 
 /// <summary>
 /// ゲーム内の日付管理を行うクラス
@@ -209,6 +210,8 @@ public class GameCalendar : MonoBehaviour
         currentDate = currentDate.AddDays(1);
         UpdateDateText();
         Debug.Log($"日付が進みました: {CurrentDateString}");
+        // 日付が進んだら自動セーブ.
+        trainingView.SaveProgress();
 
         // 平日の場合、次の操作可能日まで自動で進む
         ResumeProgress();
@@ -270,6 +273,8 @@ public class GameCalendar : MonoBehaviour
             currentDate = currentDate.AddDays(1);
             Debug.Log($"平日が進みました: {CurrentDateString}");
             UpdateDateText();
+            // 日付が進んだら自動セーブ.
+            trainingView.SaveProgress();
         }
 
         // 平日の自動進行終了
@@ -692,17 +697,17 @@ public class GameCalendar : MonoBehaviour
 
     #region セーブ・ロード用
 
-    public void LoadDate(SaveData saveData)
+    public void LoadDate(GameState state)
     {
-        currentDate = saveData.CurrentDateTime;
-        handledEventDate = saveData.HandledEventDateTime;
+        currentDate = state.CurrentDate;
+        handledEventDate = state.HandledEventDate;
         UpdateDateText();
     }
 
-    public void SaveDate(SaveData saveData)
+    public void SaveDate(GameState state)
     {
-        saveData.CurrentDateTime = currentDate;
-        saveData.HandledEventDateTime = handledEventDate;
+        state.CurrentDate = currentDate;
+        state.HandledEventDate = handledEventDate;
     }
     #endregion
 

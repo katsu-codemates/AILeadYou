@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+
+namespace AILeadYou.GameData
+{
+    /// <summary>
+    /// プレイヤーのパラメータ.
+    /// Excel(イベント表の条件やシナリオの効果)でも、この名前をそのまま書く.
+    /// 名前を変えると、Excelとセーブデータの名前も変える必要がある.
+    /// </summary>
+    public enum ParameterId
+    {
+        // 話題パラメータ(4つの合計が100).
+        Entertainment,  // 芸能・エンタメ
+        Incident,       // 事件・事故
+        Politics,       // 政治・経済
+        Technology,     // テクノロジー
+
+        // 基本パラメータ(0〜200).
+        Appearance,     // 魅力
+        Toughness,      // 度胸
+        Kindness,       // 優しさ
+        Intelligence,   // 器用さ
+        Stress,         // ストレス
+        Addiction,      // スマホ依存度
+    }
+
+    public static class ParameterIds
+    {
+        public const float TopicMax = 100f;
+        public const float BaseMax = 200f;
+
+        static readonly ParameterId[] all = (ParameterId[])Enum.GetValues(typeof(ParameterId));
+
+        /// <summary>すべてのパラメータ(定義順).</summary>
+        public static IReadOnlyList<ParameterId> All => all;
+
+        /// <summary>話題パラメータ(合計100)かどうか.</summary>
+        public static bool IsTopic(ParameterId id)
+        {
+            return id == ParameterId.Entertainment || id == ParameterId.Incident
+                || id == ParameterId.Politics || id == ParameterId.Technology;
+        }
+
+        public static float Max(ParameterId id) => IsTopic(id) ? TopicMax : BaseMax;
+
+        /// <summary>
+        /// Excelに書かれた名前からパラメータを引く. 大文字小文字も含めて完全に一致したときだけ成功する.
+        /// </summary>
+        public static bool TryParse(string name, out ParameterId id)
+        {
+            foreach (var candidate in all)
+            {
+                if (string.Equals(candidate.ToString(), name, StringComparison.Ordinal))
+                {
+                    id = candidate;
+                    return true;
+                }
+            }
+            id = default;
+            return false;
+        }
+
+        /// <summary>エラー表示用: 使える名前の一覧.</summary>
+        public static string NameList => string.Join(", ", all);
+    }
+}

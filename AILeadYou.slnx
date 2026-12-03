@@ -1,7 +1,9 @@
 ﻿<Solution>
   <Project Path="UniRx.csproj" />
+  <Project Path="AILeadYou.Csv.csproj" />
   <Project Path="UniRx.Examples.csproj" />
   <Project Path="Assembly-CSharp-firstpass.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="AILeadYou.Tests.EditMode.csproj" />
 </Solution>

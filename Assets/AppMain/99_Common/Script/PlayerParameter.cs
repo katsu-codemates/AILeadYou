@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using TMPro;
+using AILeadYou.GameData;
 
 /// <summary>
 /// プレイヤーの育成パラメータを管理するクラス
@@ -557,23 +558,26 @@ public class PlayerParameter : MonoBehaviour
     
     #region セーブ・ロード機能
     
+    /// <summary>
+    /// ゲームの状態(GameState)からパラメータを読み込む.
+    /// </summary>
     /// <returns>読み込み成功かどうか</returns>
-    public bool LoadParameters(SaveData saveData)
+    public bool LoadParameters(GameState state)
     {
         try
         {            
-            // パラメータを復元
-            entertainment = Mathf.Clamp(saveData.Entertainment, 0f, 100f);
-            incident = Mathf.Clamp(saveData.Incident, 0f, 100f);
-            politics = Mathf.Clamp(saveData.Politics, 0f, 100f);
-            technology = Mathf.Clamp(saveData.Technology, 0f, 100f);
+            // パラメータを復元(GameState側で 0〜上限 に収めてある)
+            entertainment = state.GetParameter(ParameterId.Entertainment);
+            incident = state.GetParameter(ParameterId.Incident);
+            politics = state.GetParameter(ParameterId.Politics);
+            technology = state.GetParameter(ParameterId.Technology);
             
-            appearance = Mathf.Clamp(saveData.Appearance, 0f, 200f);
-            toughness = Mathf.Clamp(saveData.Toughness, 0f, 200f);
-            kindness = Mathf.Clamp(saveData.Kindness, 0f, 200f);
-            intelligence = Mathf.Clamp(saveData.Intelligence, 0f, 200f);
-            stress = Mathf.Clamp(saveData.Stress, 0f, 200f);
-            addiction = Mathf.Clamp(saveData.Addiction, 0f, 200f);
+            appearance = state.GetParameter(ParameterId.Appearance);
+            toughness = state.GetParameter(ParameterId.Toughness);
+            kindness = state.GetParameter(ParameterId.Kindness);
+            intelligence = state.GetParameter(ParameterId.Intelligence);
+            stress = state.GetParameter(ParameterId.Stress);
+            addiction = state.GetParameter(ParameterId.Addiction);
             
             // 話題パラメータの合計が100になるよう調整
             float topicTotal = entertainment + incident + politics + technology;
@@ -605,6 +609,23 @@ public class PlayerParameter : MonoBehaviour
             Debug.LogError($"パラメータの読み込みに失敗しました: {e.Message}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// 今のパラメータをゲームの状態(GameState)に書き込む(セーブの前に呼ぶ).
+    /// </summary>
+    public void SaveParameters(GameState state)
+    {
+        state.SetParameter(ParameterId.Entertainment, entertainment);
+        state.SetParameter(ParameterId.Incident, incident);
+        state.SetParameter(ParameterId.Politics, politics);
+        state.SetParameter(ParameterId.Technology, technology);
+        state.SetParameter(ParameterId.Appearance, appearance);
+        state.SetParameter(ParameterId.Toughness, toughness);
+        state.SetParameter(ParameterId.Kindness, kindness);
+        state.SetParameter(ParameterId.Intelligence, intelligence);
+        state.SetParameter(ParameterId.Stress, stress);
+        state.SetParameter(ParameterId.Addiction, addiction);
     }
     #endregion
     

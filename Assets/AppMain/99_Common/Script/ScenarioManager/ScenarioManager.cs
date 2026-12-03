@@ -61,6 +61,9 @@ public class ScenarioManager : MonoBehaviour
             await talkWindow.Open();
             var response = await talkWindow.TalkStart(data);
 
+            // 最後まで見たことを記録する(イベントの発生条件や「週1回まで」の判定に使う).
+            GameSession.Current.MarkScenarioFinished(currentScenarioId);
+
             // 次のシナリオへ進む
             await ProcessResponse(response);
         }
@@ -109,6 +112,8 @@ public class ScenarioManager : MonoBehaviour
         // イベントは終了済みにしてから育成画面へ戻る.
         // 進行の再開は03_TrainingのTrainingView.OnViewOpenedが行う.
         GameCalendar.ClearCurrentEvent();
+        // シナリオが終わったら自動セーブ.
+        GameSession.Save();
         await gameView.Scene.ChangeScene("03_Training");
     }
 }

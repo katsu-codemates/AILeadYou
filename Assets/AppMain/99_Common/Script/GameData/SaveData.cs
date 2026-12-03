@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+
+namespace AILeadYou.GameData
+{
+    /// <summary>
+    /// セーブファイル(JSON)の形. UnityのJsonUtilityで読み書きするので、公開フィールドだけで作る.
+    /// フィールド名を変えると古いセーブデータが読めなくなるので、変えずに足していく.
+    /// ゲーム中は GameState を使い、セーブとロードのときだけこの形に変換する.
+    /// </summary>
+    [Serializable]
+    public class SaveData
+    {
+        /// <summary>セーブデータの形の版. 形を変えて読み替えが必要になったら上げる.</summary>
+        public int Version = GameState.SaveVersion;
+
+        // パラメータ. 新しいゲームでは話題パラメータは各25.
+        public float Entertainment = 25f;
+        public float Incident = 25f;
+        public float Politics = 25f;
+        public float Technology = 25f;
+        public float Appearance;
+        public float Toughness;
+        public float Kindness;
+        public float Intelligence;
+        public float Stress;
+        public float Addiction;
+
+        /// <summary>今日の日付(yyyy/MM/dd).</summary>
+        public string CurrentDateString = GameState.FormatDate(GameState.StartDate);
+        /// <summary>最後にイベントを発生させた日付(未発生なら空文字).</summary>
+        public string HandledEventDateString = "";
+
+        /// <summary>立っているフラグ.</summary>
+        public List<string> Flags = new List<string>();
+        /// <summary>終わったシナリオの記録.</summary>
+        public List<ScenarioRecord> FinishedScenarios = new List<ScenarioRecord>();
+    }
+
+    /// <summary>終わったシナリオの記録.</summary>
+    [Serializable]
+    public class ScenarioRecord
+    {
+        public string Id;
+        /// <summary>最後まで見た回数.</summary>
+        public int Count;
+        /// <summary>最後に見終わったゲーム内の日付(yyyy/MM/dd).</summary>
+        public string LastDate;
+    }
+}

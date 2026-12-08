@@ -62,12 +62,12 @@
     <Compile Include="Assets\AppMain\99_Common\Script\PlayerParameter.cs" />
     <Compile Include="Assets\AppMain\00_Title\Script\TitleScene.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\StoryData.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\Base\GameSession.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\SoundManager\SoundTransition.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\TrainingScene.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\DayManager\CalendarEvent.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\CharacterData.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\LayerMenuController.cs" />
-    <Compile Include="Assets\AppMain\99_Common\Script\SaveData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\Base\ViewBase.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\TrainingAnimaition.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\SelectButtonDialog.cs" />
@@ -1601,6 +1601,7 @@
     <ProjectReference Include="Assembly-CSharp-firstpass.csproj" />
     <ProjectReference Include="AILeadYou.Csv.csproj" />
     <ProjectReference Include="UniRx.csproj" />
+    <ProjectReference Include="AILeadYou.GameData.csproj" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <ItemGroup>

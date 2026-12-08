@@ -1586,6 +1586,7 @@
   <ItemGroup>
     <ProjectReference Include="AILeadYou.Csv.csproj" />
     <ProjectReference Include="UniRx.csproj" />
+    <ProjectReference Include="AILeadYou.GameData.csproj" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <ItemGroup>

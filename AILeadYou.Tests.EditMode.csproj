@@ -49,6 +49,8 @@
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.UIToolkit.SourceGenerator.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Assets\AppMain\Tests\EditMode\GameStateTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\FlagTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvParserTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\XlsxReaderTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\ScenarioIdTests.cs" />
@@ -1141,6 +1143,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="AILeadYou.Csv.csproj" />
+    <ProjectReference Include="AILeadYou.GameData.csproj" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <ItemGroup>

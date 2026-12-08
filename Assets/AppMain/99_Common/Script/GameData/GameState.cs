@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace AILeadYou.GameData
+{
+    /// <summary>
+    /// ゲームの進み具合をまとめたもの: 日付・パラメータ・フラグ・終わったシナリオ.
+    /// イベントの発生条件はここを見て判定する. Unityに依存しないので、EditModeテストで確かめられる.
+    /// ゲーム中の唯一の実体は GameSession.Current (シーンをまたいで残る).
+    /// </summary>
+    public class GameState
+    {
+        /// <summary>セーブデータの形の版.</summary>
+        public const int SaveVersion = 1;
+
+        /// <summary>ゲーム開始日.</summary>
+        public static readonly DateTime StartDate = new DateTime(2025, 4, 5);
+
+        const string DateFormat = "yyyy/MM/dd";
+
+        // ----------------------------------------------------------------
+        // 日付
+        // ----------------------------------------------------------------
+
+        DateTime currentDate = StartDate;
+
+        /// <summary>今日の日付(時刻は持たない).</summary>
+        public DateTime CurrentDate
+        {
+            get => currentDate;
+            set => currentDate = value.Date;
+        }
+
+        /// <summary>最後にイベントを発生させた日付(同じ日に二度起こさないため).</summary>
+        public DateTime? HandledEventDate { get; set; }
+
+        // ----------------------------------------------------------------
+        // パラメータ
+        // ----------------------------------------------------------------
+
+        readonly float[] parameters = new float[ParameterIds.All.Count];
+
+        public GameState()
+        {
+            foreach (var id in ParameterIds.All)
+            {
+                if (ParameterIds.IsTopic(id)) parameters[(int)id] = ParameterIds.TopicMax / 4f;
+            }
+        }
+
+        public float GetParameter(ParameterId id) => parameters[(int)id];
+
+        /// <summary>
+        /// 値をそのまま入れる(0〜上限に収める).
+        /// 話題パラメータの合計を100に保つ調整は PlayerParameter が行う.
+        /// </summary>
+        public void SetParameter(ParameterId id, float value)
+        {
+            if (float.IsNaN(value)) value = 0f;
+            parameters[(int)id] = Math.Max(0f, Math.Min(ParameterIds.Max(id), value));
+        }
+
+        // ----------------------------------------------------------------
+        // フラグ(名前つきのオン/オフ. 立っているものだけを持つ)
+        // ----------------------------------------------------------------
+
+        readonly HashSet<string> flags = new HashSet<string>(StringComparer.Ordinal);
+
+        public bool HasFlag(string name) => name != null && flags.Contains(name);
+
+        /// <summary>フラグを立てる(on = false で下ろす). 名前が決まりに合わなければ何もせず false.</summary>
+        public bool SetFlag(string name, bool on = true)
+        {
+            if (!FlagName.IsValid(name)) return false;
+            if (on) flags.Add(name);
+            else flags.Remove(name);
+            return true;
+        }
+
+        /// <summary>立っているフラグ(名前順).</summary>
+        public IEnumerable<string> Flags => flags.OrderBy(f => f, StringComparer.Ordinal);
+
+        // ----------------------------------------------------------------
+        // 終わったシナリオ
+        // ----------------------------------------------------------------
+
+        class Record
+        {
+            public int Count;
+            public DateTime LastDate;
+        }
+
+        readonly Dictionary<string, Record> finishedScenarios = new Dictionary<string, Record>(StringComparer.Ordinal);
+
+        /// <summary>シナリオを最後まで見たことを記録する(日付は今日).</summary>
+        public void MarkScenarioFinished(string scenarioId)
+        {
+            if (string.IsNullOrEmpty(scenarioId)) return;
+            if (!finishedScenarios.TryGetValue(scenarioId, out var record))
+            {
+                record = new Record();
+                finishedScenarios[scenarioId] = record;
+            }
+            record.Count++;
+            record.LastDate = currentDate;
+        }
+
+        public bool IsScenarioFinished(string scenarioId)
+        {
+            return scenarioId != null && finishedScenarios.ContainsKey(scenarioId);
+        }
+
+        /// <summary>最後まで見た回数(見ていなければ0).</summary>
+        public int GetScenarioFinishCount(string scenarioId)
+        {
+            return scenarioId != null && finishedScenarios.TryGetValue(scenarioId, out var r) ? r.Count : 0;
+        }
+
+        /// <summary>最後に見終わった日付(見ていなければ null).</summary>
+        public DateTime? GetScenarioLastFinishedDate(string scenarioId)
+        {
+            return scenarioId != null && finishedScenarios.TryGetValue(scenarioId, out var r) ? r.LastDate : (DateTime?)null;
+        }
+
+        /// <summary>
+        /// 条件に合うシナリオのうち、最後に見終わった日付(なければ null).
+        /// 「一緒に帰るイベントは週1回まで」のように、種類ごとの間隔を見るときに使う.
+        /// </summary>
+        public DateTime? GetLastFinishedDate(Func<string, bool> scenarioIdFilter)
+        {
+            DateTime? latest = null;
+            foreach (var kv in finishedScenarios)
+            {
+                if (scenarioIdFilter != null && !scenarioIdFilter(kv.Key)) continue;
+                if (latest == null || kv.Value.LastDate > latest.Value) latest = kv.Value.LastDate;
+            }
+            return latest;
+        }
+
+        // ----------------------------------------------------------------
+        // セーブデータとの変換
+        // ----------------------------------------------------------------
+
+        public SaveData ToSaveData()
+        {
+            var data = new SaveData
+            {
+                Version = SaveVersion,
+                Entertainment = GetParameter(ParameterId.Entertainment),
+                Incident = GetParameter(ParameterId.Incident),
+                Politics = GetParameter(ParameterId.Politics),
+                Technology = GetParameter(ParameterId.Technology),
+                Appearance = GetParameter(ParameterId.Appearance),
+                Toughness = GetParameter(ParameterId.Toughness),
+                Kindness = GetParameter(ParameterId.Kindness),
+                Intelligence = GetParameter(ParameterId.Intelligence),
+                Stress = GetParameter(ParameterId.Stress),
+                Addiction = GetParameter(ParameterId.Addiction),
+                CurrentDateString = FormatDate(currentDate),
+                HandledEventDateString = HandledEventDate.HasValue ? FormatDate(HandledEventDate.Value) : "",
+                Flags = Flags.ToList(),
+                FinishedScenarios = finishedScenarios
+                    .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .Select(kv => new ScenarioRecord { Id = kv.Key, Count = kv.Value.Count, LastDate = FormatDate(kv.Value.LastDate) })
+                    .ToList(),
+            };
+            return data;
+        }
+
+        /// <summary>
+        /// セーブデータから作る. 読めない値は飛ばして warnings に理由を足す(ゲームは続けられるようにする).
+        /// 古いセーブデータ(フラグなどがない)もそのまま読める.
+        /// </summary>
+        public static GameState FromSaveData(SaveData data, List<string> warnings = null)
+        {
+            var state = new GameState();
+            if (data == null) return state;
+
+            state.SetParameter(ParameterId.Entertainment, data.Entertainment);
+            state.SetParameter(ParameterId.Incident, data.Incident);
+            state.SetParameter(ParameterId.Politics, data.Politics);
+            state.SetParameter(ParameterId.Technology, data.Technology);
+            state.SetParameter(ParameterId.Appearance, data.Appearance);
+            state.SetParameter(ParameterId.Toughness, data.Toughness);
+            state.SetParameter(ParameterId.Kindness, data.Kindness);
+            state.SetParameter(ParameterId.Intelligence, data.Intelligence);
+            state.SetParameter(ParameterId.Stress, data.Stress);
+            state.SetParameter(ParameterId.Addiction, data.Addiction);
+
+            if (TryParseDate(data.CurrentDateString, out var current)) state.CurrentDate = current;
+            else warnings?.Add($"日付「{data.CurrentDateString}」を読めないため、開始日にしました");
+
+            if (!string.IsNullOrEmpty(data.HandledEventDateString))
+            {
+                if (TryParseDate(data.HandledEventDateString, out var handled)) state.HandledEventDate = handled;
+                else warnings?.Add($"イベント済みの日付「{data.HandledEventDateString}」を読めないため、飛ばしました");
+            }
+
+            if (data.Flags != null)
+            {
+                foreach (var flag in data.Flags)
+                {
+                    if (!state.SetFlag(flag)) warnings?.Add($"フラグ「{flag}」は名前が決まりに合わないため、飛ばしました");
+                }
+            }
+
+            if (data.FinishedScenarios != null)
+            {
+                foreach (var r in data.FinishedScenarios)
+                {
+                    if (r == null || string.IsNullOrEmpty(r.Id)) continue;
+                    if (!TryParseDate(r.LastDate, out var last))
+                    {
+                        warnings?.Add($"シナリオ「{r.Id}」の日付「{r.LastDate}」を読めないため、飛ばしました");
+                        continue;
+                    }
+                    state.finishedScenarios[r.Id] = new Record { Count = Math.Max(1, r.Count), LastDate = last };
+                }
+            }
+
+            return state;
+        }
+
+        public static string FormatDate(DateTime date)
+        {
+            return date.ToString(DateFormat, CultureInfo.InvariantCulture);
+        }
+
+        public static bool TryParseDate(string text, out DateTime date)
+        {
+            return DateTime.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        }
+    }
+}

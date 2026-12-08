@@ -4,45 +4,64 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using AILeadYou.Csv;
+using AILeadYou.GameData;
 using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// シナリオのExcelブック(ScenarioData/*.xlsx)の各シートを
-/// Assets/AppMain/Resources/Scenarios/&lt;シート名&gt;.csv に書き出すメニュー.
+/// ScenarioData/ のExcelブックをCSVに書き出すメニュー.
 ///
-/// ・シート名がシナリオIDになる(決まりは ScenarioId を参照)
-/// ・シート名が # で始まるシートは書き出さない(メモ・下書き用)
-/// ・ブックから消えたシナリオのCSVは削除する(書き出し先はこのメニュー専用)
-/// ・決まりに合わないシートや重複があれば、何も書き換えずにエラーを出す
+/// ■ シナリオのブック(ゲームデータ.xlsx 以外の *.xlsx)
+///   各シートを Assets/AppMain/Resources/Scenarios/&lt;シート名&gt;.csv に書き出す.
+///   ・シート名がシナリオIDになる(決まりは ScenarioId を参照)
+///   ・ブックから消えたシナリオのCSVは削除する(書き出し先はこのメニュー専用)
+///
+/// ■ ゲームデータ.xlsx
+///   「フラグ」シート → Assets/AppMain/Resources/GameData/Flags.csv (使ってよいフラグの一覧)
+///
+/// どちらも、シート名が # で始まるシートは書き出さない(メモ・下書き用).
+/// 決まりに合わないシートや重複が1つでもあれば、何も書き換えずにエラーを出す.
 /// </summary>
 public static class ScenarioExporter
 {
     /// <summary>ブックを置くフォルダ(プロジェクトのルートからの相対パス). Assetsの外なのでビルドには入らない.</summary>
     public const string WorkbookFolder = "ScenarioData";
 
-    /// <summary>CSVの書き出し先.</summary>
+    /// <summary>シナリオ以外のデータ(フラグ一覧、今後はイベント表も)を入れるブック.</summary>
+    public const string GameDataWorkbook = "ゲームデータ.xlsx";
+
+    /// <summary>ゲームデータ.xlsx のフラグ一覧のシート名.</summary>
+    public const string FlagSheet = "フラグ";
+
+    /// <summary>シナリオCSVの書き出し先.</summary>
     public const string OutputFolder = "Assets/AppMain/Resources/" + ScenarioLoader.ResourcesFolder;
 
-    [MenuItem("AILeadYou/シナリオをCSVに書き出す")]
+    /// <summary>フラグ一覧CSVの書き出し先.</summary>
+    public const string FlagListOutput = "Assets/AppMain/Resources/" + GameSession.FlagListResource + ".csv";
+
+    static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+
+    [MenuItem("AILeadYou/ExcelをCSVに書き出す")]
     public static void ExportMenu()
     {
         var result = Export();
         if (result.Errors.Count > 0)
         {
             var message = string.Join("\n", result.Errors);
-            Debug.LogError("シナリオの書き出しを中止しました。\n" + message);
-            EditorUtility.DisplayDialog("シナリオの書き出し", "エラーがあるため書き出しませんでした。\n\n" + message, "OK");
+            Debug.LogError("CSVの書き出しを中止しました。\n" + message);
+            EditorUtility.DisplayDialog("CSVの書き出し", "エラーがあるため書き出しませんでした。\n\n" + message, "OK");
             return;
         }
 
-        var summary = $"{result.Written.Count}件を書き出しました" +
-                      (result.Deleted.Count > 0 ? $"、{result.Deleted.Count}件を削除しました" : "") +
+        var summary = $"シナリオ{result.Written.Count}件" +
+                      (result.FlagCount >= 0 ? $"、フラグ{result.FlagCount}個" : "") +
+                      "を書き出しました" +
+                      (result.Deleted.Count > 0 ? $"、シナリオ{result.Deleted.Count}件を削除しました" : "") +
                       (result.Skipped.Count > 0 ? $"(# で始まる {result.Skipped.Count}シートは対象外)" : "");
-        Debug.Log("シナリオの書き出し: " + summary + "\n" +
+        Debug.Log("CSVの書き出し: " + summary + "\n" +
                   string.Join("\n", result.Written.Select(id => "  " + id)) +
                   (result.Deleted.Count > 0 ? "\n削除: " + string.Join(", ", result.Deleted) : ""));
-        EditorUtility.DisplayDialog("シナリオの書き出し", summary + "。", "OK");
+        EditorUtility.DisplayDialog("CSVの書き出し", summary + "。", "OK");
     }
 
     public class ExportResult
@@ -51,6 +70,8 @@ public static class ScenarioExporter
         public List<string> Deleted = new List<string>();
         public List<string> Skipped = new List<string>();
         public List<string> Errors = new List<string>();
+        /// <summary>書き出したフラグの数(ゲームデータ.xlsx がなければ -1).</summary>
+        public int FlagCount = -1;
     }
 
     public static ExportResult Export()
@@ -70,27 +91,48 @@ public static class ScenarioExporter
             .Where(p => !Path.GetFileName(p).StartsWith("~$"))
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
-        if (workbooks.Count == 0)
+
+        // macOSではファイル名の濁点が分かれていることがあるので、そろえてから比べる.
+        string gameDataPath = workbooks.FirstOrDefault(p =>
+            Path.GetFileName(p).Normalize(NormalizationForm.FormC) == GameDataWorkbook.Normalize(NormalizationForm.FormC));
+        var scenarioWorkbooks = workbooks.Where(p => p != gameDataPath).ToList();
+
+        if (scenarioWorkbooks.Count == 0)
         {
-            result.Errors.Add($"{WorkbookFolder}/ に .xlsx がありません。");
+            result.Errors.Add($"{WorkbookFolder}/ にシナリオの .xlsx がありません。");
             return result;
         }
 
-        // シナリオID → (ブック名, 行). まず全部読んで確かめてから書き出す.
+        // まず全部読んで確かめてから書き出す.
+        var scenarios = ReadScenarios(scenarioWorkbooks, result);
+        var flagList = gameDataPath != null ? ReadGameData(gameDataPath, result) : null;
+
+        if (result.Errors.Count > 0) return result;
+
+        WriteScenarios(projectRoot, scenarios, result);
+        if (flagList != null)
+        {
+            WriteIfChanged(Path.Combine(projectRoot, FlagListOutput), CsvWriter.Write(flagList.ToRows()));
+            result.FlagCount = flagList.Names.Count;
+        }
+
+        AssetDatabase.Refresh();
+        return result;
+    }
+
+    // ------------------------------------------------------------------
+    // シナリオ
+    // ------------------------------------------------------------------
+
+    /// <summary>シナリオID → (ブック名, 行).</summary>
+    static Dictionary<string, (string workbook, List<string[]> rows)> ReadScenarios(List<string> workbooks, ExportResult result)
+    {
         var scenarios = new Dictionary<string, (string workbook, List<string[]> rows)>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in workbooks)
         {
             string workbookName = Path.GetFileName(path);
-            List<XlsxReader.Sheet> sheets;
-            try
-            {
-                sheets = XlsxReader.ReadAllSheets(path);
-            }
-            catch (Exception e)
-            {
-                result.Errors.Add($"{workbookName} を読めませんでした: {e.Message}");
-                continue;
-            }
+            var sheets = ReadWorkbook(path, result);
+            if (sheets == null) continue;
 
             foreach (var sheet in sheets)
             {
@@ -117,9 +159,11 @@ public static class ScenarioExporter
                 scenarios[sheet.Name] = (workbookName, sheet.Rows);
             }
         }
+        return scenarios;
+    }
 
-        if (result.Errors.Count > 0) return result;
-
+    static void WriteScenarios(string projectRoot, Dictionary<string, (string workbook, List<string[]> rows)> scenarios, ExportResult result)
+    {
         string outputDir = Path.Combine(projectRoot, OutputFolder);
         Directory.CreateDirectory(outputDir);
 
@@ -139,21 +183,69 @@ public static class ScenarioExporter
             if (!scenarios.ContainsKey(id)) result.Deleted.Add(id);
         }
 
-        var utf8NoBom = new UTF8Encoding(false);
         foreach (var kv in scenarios.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
-            string csv = CsvWriter.Write(kv.Value.rows);
-            string outPath = Path.Combine(outputDir, kv.Key + ".csv");
-
-            // 中身が同じなら書かない(Unityの再インポートとGitの差分を減らす).
-            if (!File.Exists(outPath) || File.ReadAllText(outPath, utf8NoBom) != csv)
-            {
-                File.WriteAllText(outPath, csv, utf8NoBom);
-            }
+            WriteIfChanged(Path.Combine(outputDir, kv.Key + ".csv"), CsvWriter.Write(kv.Value.rows));
             result.Written.Add(kv.Key);
         }
+    }
 
-        AssetDatabase.Refresh();
-        return result;
+    // ------------------------------------------------------------------
+    // ゲームデータ.xlsx
+    // ------------------------------------------------------------------
+
+    static FlagList ReadGameData(string path, ExportResult result)
+    {
+        var sheets = ReadWorkbook(path, result);
+        if (sheets == null) return null;
+
+        FlagList flagList = null;
+        foreach (var sheet in sheets)
+        {
+            if (ScenarioId.IsIgnoredSheet(sheet.Name))
+            {
+                result.Skipped.Add(sheet.Name);
+                continue;
+            }
+
+            if (sheet.Name == FlagSheet)
+            {
+                var errors = new List<string>();
+                flagList = FlagList.Parse(sheet.Rows, errors);
+                foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}「{FlagSheet}」シート {e}");
+                continue;
+            }
+
+            result.Errors.Add($"{GameDataWorkbook} の「{sheet.Name}」シートは使い道が決まっていません" +
+                              $"(使えるシート: {FlagSheet}。メモなら名前を # で始めてください)");
+        }
+
+        if (flagList == null) result.Errors.Add($"{GameDataWorkbook} に「{FlagSheet}」シートがありません");
+        return flagList;
+    }
+
+    // ------------------------------------------------------------------
+    // 共通
+    // ------------------------------------------------------------------
+
+    static List<XlsxReader.Sheet> ReadWorkbook(string path, ExportResult result)
+    {
+        try
+        {
+            return XlsxReader.ReadAllSheets(path);
+        }
+        catch (Exception e)
+        {
+            result.Errors.Add($"{Path.GetFileName(path)} を読めませんでした: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>中身が同じなら書かない(Unityの再インポートとGitの差分を減らす).</summary>
+    static void WriteIfChanged(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        if (File.Exists(path) && File.ReadAllText(path, Utf8NoBom) == text) return;
+        File.WriteAllText(path, text, Utf8NoBom);
     }
 }

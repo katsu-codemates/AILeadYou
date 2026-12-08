@@ -26,9 +26,6 @@ public class TrainingView : ViewBase
     // カレンダー管理
     [SerializeField] GameCalendar gameCalendar = null;
 
-    // セーブデータ
-    SaveData saveData = null;
-
     // トレーニングアニメーション
     [SerializeField] TrainingAnimaition trainingAnimaition = null;
     // トレーニングテキスト
@@ -60,7 +57,6 @@ public class TrainingView : ViewBase
     public override void OnViewOpened()
     {
         base.OnViewOpened();
-        saveData = Load();
         LoadParameters();
         // その日のイベントや平日の自動進行を再開する.
         gameCalendar.ResumeProgress();
@@ -80,8 +76,8 @@ public class TrainingView : ViewBase
     // -------------------------------------------------------
     public override void OnViewClosed()
     {
-        SaveParameters();
-        Save(saveData);
+        // 育成画面を出るときに自動セーブ.
+        SaveProgress();
         base.OnViewClosed();
     }
 
@@ -109,29 +105,24 @@ public class TrainingView : ViewBase
     }
 
     // --------------------------------------------
-    // セーブデータ読み込み
+    // ゲームの状態(GameSession)から読み込み
     // --------------------------------------------
     private void LoadParameters()
     {
-        playerParameter.LoadParameters(saveData);
-        gameCalendar.LoadDate(saveData);
+        var state = GameSession.Current;
+        playerParameter.LoadParameters(state);
+        gameCalendar.LoadDate(state);
     }
     // --------------------------------------------
-    // セーブデータ書き込み
+    // 今のパラメータと日付をゲームの状態に書き込んでセーブする.
+    // (日付が進んだとき(GameCalendarから)と、育成画面を出るときに呼ぶ)
     // --------------------------------------------
-    private void SaveParameters()
+    public void SaveProgress()
     {
-        saveData.Entertainment = playerParameter.Entertainment;
-        saveData.Incident = playerParameter.Incident;
-        saveData.Politics = playerParameter.Politics;
-        saveData.Technology = playerParameter.Technology;
-        saveData.Appearance = playerParameter.Appearance;
-        saveData.Toughness = playerParameter.Toughness;
-        saveData.Kindness = playerParameter.Kindness;
-        saveData.Intelligence = playerParameter.Intelligence;
-        saveData.Stress = playerParameter.Stress;
-        saveData.Addiction = playerParameter.Addiction;
-        gameCalendar.SaveDate(saveData);
+        var state = GameSession.Current;
+        playerParameter.SaveParameters(state);
+        gameCalendar.SaveDate(state);
+        GameSession.Save();
     }
 
     // --------------------------------------------

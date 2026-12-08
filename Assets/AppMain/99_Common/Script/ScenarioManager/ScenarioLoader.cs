@@ -4,7 +4,7 @@ using AILeadYou.Csv;
 
 /// <summary>
 /// ビルドに同梱したシナリオCSV(Resources/Scenarios/&lt;シナリオID&gt;.csv)を読み込む.
-/// CSVはExcelブックから「AILeadYou > シナリオをCSVに書き出す」で作る.
+/// CSVはExcelブックから「AILeadYou > ExcelをCSVに書き出す」で作る.
 /// ネットワークは使わないので、オフラインでも読める.
 /// </summary>
 public static class ScenarioLoader
@@ -35,7 +35,7 @@ public static class ScenarioLoader
         if (textAsset == null)
         {
             Debug.LogError($"シナリオのCSVが見つかりません: Resources/{ResourcesFolder}/{scenarioId}.csv " +
-                           "(Excelのシート名を確認し、「AILeadYou > シナリオをCSVに書き出す」を実行してください)");
+                           "(Excelのシート名を確認し、「AILeadYou > ExcelをCSVに書き出す」を実行してください)");
             return null;
         }
 

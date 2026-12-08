@@ -55,18 +55,19 @@
     <Compile Include="Assets\AppMain\02_Game\Script\SelectButton.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\GameScene.cs" />
     <Compile Include="Assets\AppMain\00_Title\Script\SplashView.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\ScenarioManager\ScenarioLoader.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\SoundManager\BGMData.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\EventData.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\SoundEffectData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\PlayerParameter.cs" />
     <Compile Include="Assets\AppMain\00_Title\Script\TitleScene.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\StoryData.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\Base\GameSession.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\SoundManager\SoundTransition.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\TrainingScene.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\DayManager\CalendarEvent.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\CharacterData.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\LayerMenuController.cs" />
-    <Compile Include="Assets\AppMain\99_Common\Script\SaveData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\Base\ViewBase.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\TrainingAnimaition.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\SelectButtonDialog.cs" />
@@ -85,7 +86,6 @@
     <Compile Include="Assets\AppMain\03_Training\Script\TalkingWiithGirlsSystem\ChatNode.cs" />
     <Compile Include="Assets\AppMain\00_Title\Script\TitleView.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\Base\SceneBase.cs" />
-    <Compile Include="Assets\AppMain\99_Common\Script\ScenarioManager\SpreadSheetReader.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\TalkingWiithGirlsSystem\ChatSystem.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\EffectData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\DayManager\GameCalendar.cs" />
@@ -1599,7 +1599,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="Assembly-CSharp-firstpass.csproj" />
+    <ProjectReference Include="AILeadYou.Csv.csproj" />
     <ProjectReference Include="UniRx.csproj" />
+    <ProjectReference Include="AILeadYou.GameData.csproj" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <ItemGroup>

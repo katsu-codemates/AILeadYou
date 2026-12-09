@@ -101,6 +101,8 @@ namespace AILeadYou.Tests
             Assert.IsFalse(ParameterIds.TryParse("appearance", out _));
             Assert.IsFalse(ParameterIds.TryParse("魅力", out _));
             Assert.IsFalse(ParameterIds.TryParse("4", out _));
+            Assert.IsTrue(ParameterIds.TryParse("NajimiLovePoint", out var love));
+            Assert.AreEqual(ParameterId.NajimiLovePoint, love);
             Assert.IsFalse(ParameterIds.TryParse(null, out _));
         }
 
@@ -111,7 +113,10 @@ namespace AILeadYou.Tests
             Assert.IsFalse(ParameterIds.IsTopic(ParameterId.Stress));
             Assert.AreEqual(100f, ParameterIds.Max(ParameterId.Technology));
             Assert.AreEqual(200f, ParameterIds.Max(ParameterId.Addiction));
-            Assert.AreEqual(10, ParameterIds.All.Count);
+            Assert.AreEqual(200f, ParameterIds.Max(ParameterId.SumiruLovePoint));
+            Assert.IsTrue(ParameterIds.IsLovePoint(ParameterId.NajimiLovePoint));
+            Assert.IsFalse(ParameterIds.IsTopic(ParameterId.NajimiLovePoint));
+            Assert.AreEqual(14, ParameterIds.All.Count);
         }
     }
 }

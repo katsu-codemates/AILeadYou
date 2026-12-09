@@ -57,7 +57,6 @@
     <Compile Include="Assets\AppMain\00_Title\Script\SplashView.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\ScenarioManager\ScenarioLoader.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\SoundManager\BGMData.cs" />
-    <Compile Include="Assets\AppMain\02_Game\Script\EventData.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\SoundEffectData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\PlayerParameter.cs" />
     <Compile Include="Assets\AppMain\00_Title\Script\TitleScene.cs" />

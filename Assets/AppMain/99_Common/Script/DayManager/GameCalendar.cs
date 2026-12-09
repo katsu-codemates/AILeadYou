@@ -28,9 +28,6 @@ public class GameCalendar : MonoBehaviour
 
         // セーブデータを読み込むまでの仮の日付.
         currentDate = new DateTime(GAME_YEAR, START_MONTH, START_DAY);
-
-        // イベントは日付に関係なく毎回登録する.
-        RegisterDefaultEvents();
     }
 
     private void OnDestroy()
@@ -96,12 +93,6 @@ public class GameCalendar : MonoBehaviour
 
     #region イベント管理
     /// <summary>
-    /// 登録されたイベント情報
-    /// キー: "月-日"の形式、値: イベント名
-    /// </summary>
-    private Dictionary<string, EventData> registeredEvents = new Dictionary<string, EventData>();
-
-    /// <summary>
     /// 現在再生中のイベントシナリオID（シーン遷移後に使用）
     /// </summary>
     public static string CurrentEventScenarioId { get; private set; }
@@ -164,15 +155,6 @@ public class GameCalendar : MonoBehaviour
     private void Start()
     {
         UpdateDateText();
-    }
-
-    /// <summary>
-    /// 日付イベントの登録.
-    /// TODO: 本番のイベントはデータ(ScriptableObject)で定義する形に移行する.
-    /// </summary>
-    private void RegisterDefaultEvents()
-    {
-        RegisterEvent(4, 8, "Test", "Test_01");
     }
 
     /// <summary>
@@ -311,59 +293,22 @@ public class GameCalendar : MonoBehaviour
 
     #region イベント制御メソッド
     /// <summary>
-    /// 特定の日付にイベントを登録する
-    /// </summary>
-    /// <param name="month">月(1-12)</param>
-    /// <param name="day">日(1-31)</param>
-    /// <param name="eventName">イベント名</param>
-    /// <param name="scenarioId" >再生するシナリオID</param>
-    public void RegisterEvent(int month, int day, string eventName, string scenarioId)
-    {
-        string key = $"{month}-{day}";
-
-        if (registeredEvents.ContainsKey(key))
-        {
-            Debug.LogWarning($"{month}月{day}日には既にイベント「{registeredEvents[key]}」が登録されています。上書きします。");
-        }
-
-        registeredEvents[key] = new EventData(month, day, eventName, scenarioId);
-        Debug.Log($"イベント登録: {month}月{day}日 - {eventName}");
-    }
-
-    /// <summary>
-    /// 特定の日付のイベントを削除する
-    /// </summary>
-    /// <param name="month">月(1-12)</param>
-    /// <param name="day">日(1-31)</param>
-    public void UnregisterEvent(int month, int day)
-    {
-        string key = $"{month}-{day}";
-        
-        if (registeredEvents.ContainsKey(key))
-        {
-            string eventName = registeredEvents[key].eventName;
-            registeredEvents.Remove(key);
-            Debug.Log($"イベント削除: {month}月{day}日 - {eventName}");
-        }
-    }
-
-    /// <summary>
     /// イベントを発生させてGameSceneに移動
     /// </summary>
     private void TriggerEvent()
     {
-        EventData eventData = GetEventData(currentDate);
-        if (eventData == null)
+        GameEvent gameEvent = FindEvent(currentDate);
+        if (gameEvent == null)
         {
-            Debug.LogError("イベントデータが見つかりません");
+            Debug.LogError($"{CurrentDateString} に起きるイベントがありません");
             return;
         }
 
         isEventOccurring = true;
         // 先に「この日のイベントは処理済み」にしておく(シーン遷移時のセーブに含めるため)
         handledEventDate = currentDate.Date;
-        Debug.Log($"イベント発生：{CurrentDateString} - {eventData.eventName}");
-        CurrentEventScenarioId = eventData.scenarioId;
+        Debug.Log($"イベント発生：{CurrentDateString} - {gameEvent.ScenarioId}");
+        CurrentEventScenarioId = gameEvent.ScenarioId;
 
         trainingView.Scene.ChangeScene("02_Game").Forget();
     }
@@ -393,38 +338,25 @@ public class GameCalendar : MonoBehaviour
     /// </summary>
     private bool HasPendingEvent(DateTime date)
     {
-        return HasEventOnDate(date) && handledEventDate != date.Date;
+        return handledEventDate != date.Date && FindEvent(date) != null;
     }
 
     /// <summary>
-    /// 指定した日付にイベントが登録されているかチェック
+    /// その日になったとき(タイミング Day)に起きるイベントを、イベント表とゲームの状態から選ぶ(なければ null).
+    /// 確率のくじは日付で決まるので、同じ日なら何度呼んでも同じ結果になる.
     /// </summary>
-    /// <param name="date">チェックする日付</param>
-    /// <returns>イベントが登録されていればtrue</returns>
-    private bool HasEventOnDate(DateTime date)
+    private GameEvent FindEvent(DateTime date)
     {
-        string key = $"{date.Month}-{date.Day}";
-        return registeredEvents.ContainsKey(key);
+        return EventSelector.Select(GameSession.Events, GameSession.Current, EventTiming.Day, date, IsOperableDay(date));
     }
 
     /// <summary>
-    /// 指定した日付のイベントデータを取得
+    /// 指定した日付のイベント名(シナリオID)を取得(なければ空文字)
     /// </summary>
-    private EventData GetEventData(DateTime date)
-    {
-        string key = $"{date.Month}-{date.Day}";
-        return registeredEvents.ContainsKey(key) ? registeredEvents[key] : null;
-    }
-
-    /// <summary>
-    /// 指定した日付のイベント名を取得
-    /// </summary>
-    /// <param name="date">チェックする日付</param>
-    /// <returns>イベント名(なければ空文字)</returns>
     private string GetEventName(DateTime date)
     {
-        EventData eventData = GetEventData(date);
-        return eventData != null ? eventData.eventName: "";
+        GameEvent gameEvent = FindEvent(date);
+        return gameEvent != null ? gameEvent.ScenarioId : "";
     }
     #endregion
 

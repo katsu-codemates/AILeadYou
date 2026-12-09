@@ -18,6 +18,8 @@ using UnityEngine;
 ///
 /// ■ ゲームデータ.xlsx
 ///   「フラグ」シート → Assets/AppMain/Resources/GameData/Flags.csv (使ってよいフラグの一覧)
+///   「イベント」シート → Assets/AppMain/Resources/GameData/Events.csv (イベント表)
+///   イベント表に書いたシナリオID・フラグ名・パラメータ名がなければエラーにする.
 ///
 /// どちらも、シート名が # で始まるシートは書き出さない(メモ・下書き用).
 /// 決まりに合わないシートや重複が1つでもあれば、何も書き換えずにエラーを出す.
@@ -33,11 +35,17 @@ public static class ScenarioExporter
     /// <summary>ゲームデータ.xlsx のフラグ一覧のシート名.</summary>
     public const string FlagSheet = "フラグ";
 
+    /// <summary>ゲームデータ.xlsx のイベント表のシート名.</summary>
+    public const string EventSheet = "イベント";
+
     /// <summary>シナリオCSVの書き出し先.</summary>
     public const string OutputFolder = "Assets/AppMain/Resources/" + ScenarioLoader.ResourcesFolder;
 
     /// <summary>フラグ一覧CSVの書き出し先.</summary>
     public const string FlagListOutput = "Assets/AppMain/Resources/" + GameSession.FlagListResource + ".csv";
+
+    /// <summary>イベント表CSVの書き出し先.</summary>
+    public const string EventTableOutput = "Assets/AppMain/Resources/" + GameSession.EventTableResource + ".csv";
 
     static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
@@ -55,6 +63,7 @@ public static class ScenarioExporter
 
         var summary = $"シナリオ{result.Written.Count}件" +
                       (result.FlagCount >= 0 ? $"、フラグ{result.FlagCount}個" : "") +
+                      (result.EventCount >= 0 ? $"、イベント{result.EventCount}件" : "") +
                       "を書き出しました" +
                       (result.Deleted.Count > 0 ? $"、シナリオ{result.Deleted.Count}件を削除しました" : "") +
                       (result.Skipped.Count > 0 ? $"(# で始まる {result.Skipped.Count}シートは対象外)" : "");
@@ -72,6 +81,8 @@ public static class ScenarioExporter
         public List<string> Errors = new List<string>();
         /// <summary>書き出したフラグの数(ゲームデータ.xlsx がなければ -1).</summary>
         public int FlagCount = -1;
+        /// <summary>書き出したイベントの数(ゲームデータ.xlsx がなければ -1).</summary>
+        public int EventCount = -1;
     }
 
     public static ExportResult Export()
@@ -105,15 +116,20 @@ public static class ScenarioExporter
 
         // まず全部読んで確かめてから書き出す.
         var scenarios = ReadScenarios(scenarioWorkbooks, result);
-        var flagList = gameDataPath != null ? ReadGameData(gameDataPath, result) : null;
+        var gameData = gameDataPath != null ? ReadGameData(gameDataPath, scenarios.Keys, result) : default;
 
         if (result.Errors.Count > 0) return result;
 
         WriteScenarios(projectRoot, scenarios, result);
-        if (flagList != null)
+        if (gameData.flags != null)
         {
-            WriteIfChanged(Path.Combine(projectRoot, FlagListOutput), CsvWriter.Write(flagList.ToRows()));
-            result.FlagCount = flagList.Names.Count;
+            WriteIfChanged(Path.Combine(projectRoot, FlagListOutput), CsvWriter.Write(gameData.flags.ToRows()));
+            result.FlagCount = gameData.flags.Names.Count;
+        }
+        if (gameData.events != null)
+        {
+            WriteIfChanged(Path.Combine(projectRoot, EventTableOutput), CsvWriter.Write(gameData.events.ToRows()));
+            result.EventCount = gameData.events.Events.Count;
         }
 
         AssetDatabase.Refresh();
@@ -194,12 +210,12 @@ public static class ScenarioExporter
     // ゲームデータ.xlsx
     // ------------------------------------------------------------------
 
-    static FlagList ReadGameData(string path, ExportResult result)
+    static (FlagList flags, EventTable events) ReadGameData(string path, ICollection<string> scenarioIds, ExportResult result)
     {
         var sheets = ReadWorkbook(path, result);
-        if (sheets == null) return null;
+        if (sheets == null) return default;
 
-        FlagList flagList = null;
+        XlsxReader.Sheet flagSheet = null, eventSheet = null;
         foreach (var sheet in sheets)
         {
             if (ScenarioId.IsIgnoredSheet(sheet.Name))
@@ -207,21 +223,28 @@ public static class ScenarioExporter
                 result.Skipped.Add(sheet.Name);
                 continue;
             }
-
-            if (sheet.Name == FlagSheet)
-            {
-                var errors = new List<string>();
-                flagList = FlagList.Parse(sheet.Rows, errors);
-                foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}「{FlagSheet}」シート {e}");
-                continue;
-            }
-
-            result.Errors.Add($"{GameDataWorkbook} の「{sheet.Name}」シートは使い道が決まっていません" +
-                              $"(使えるシート: {FlagSheet}。メモなら名前を # で始めてください)");
+            if (sheet.Name == FlagSheet) flagSheet = sheet;
+            else if (sheet.Name == EventSheet) eventSheet = sheet;
+            else result.Errors.Add($"{GameDataWorkbook} の「{sheet.Name}」シートは使い道が決まっていません" +
+                                   $"(使えるシート: {FlagSheet}, {EventSheet}。メモなら名前を # で始めてください)");
         }
 
-        if (flagList == null) result.Errors.Add($"{GameDataWorkbook} に「{FlagSheet}」シートがありません");
-        return flagList;
+        if (flagSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{FlagSheet}」シートがありません");
+        if (eventSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{EventSheet}」シートがありません");
+        if (flagSheet == null || eventSheet == null) return default;
+
+        // イベント表のフラグ名はフラグ一覧で確かめるので、フラグ一覧を先に読む.
+        var errors = new List<string>();
+        var flags = FlagList.Parse(flagSheet.Rows, errors);
+        foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}「{FlagSheet}」シート {e}");
+
+        errors.Clear();
+        // シナリオIDは大文字小文字まで一致したものだけを「ある」とみなす(Resources.Loadの結果が環境で変わらないように).
+        var knownIds = new HashSet<string>(scenarioIds, StringComparer.Ordinal);
+        var events = EventTable.Parse(eventSheet.Rows, errors, knownIds, flags);
+        foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}「{EventSheet}」シート {e}");
+
+        return (flags, events);
     }
 
     // ------------------------------------------------------------------

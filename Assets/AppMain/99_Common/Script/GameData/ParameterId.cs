@@ -23,12 +23,19 @@ namespace AILeadYou.GameData
         Intelligence,   // 器用さ
         Stress,         // ストレス
         Addiction,      // スマホ依存度
+
+        // 好感度(0〜200. 範囲はゲームバランスを決めるときに見直す).
+        NajimiLovePoint,  // なじみ好感度
+        SumiruLovePoint,  // 澄瑠好感度
+        RikkaLovePoint,   // 律花好感度
+        ReiLovePoint,     // 零好感度
     }
 
     public static class ParameterIds
     {
         public const float TopicMax = 100f;
         public const float BaseMax = 200f;
+        public const float LovePointMax = 200f;
 
         static readonly ParameterId[] all = (ParameterId[])Enum.GetValues(typeof(ParameterId));
 
@@ -42,7 +49,19 @@ namespace AILeadYou.GameData
                 || id == ParameterId.Politics || id == ParameterId.Technology;
         }
 
-        public static float Max(ParameterId id) => IsTopic(id) ? TopicMax : BaseMax;
+        /// <summary>好感度かどうか.</summary>
+        public static bool IsLovePoint(ParameterId id)
+        {
+            return id == ParameterId.NajimiLovePoint || id == ParameterId.SumiruLovePoint
+                || id == ParameterId.RikkaLovePoint || id == ParameterId.ReiLovePoint;
+        }
+
+        public static float Max(ParameterId id)
+        {
+            if (IsTopic(id)) return TopicMax;
+            if (IsLovePoint(id)) return LovePointMax;
+            return BaseMax;
+        }
 
         /// <summary>
         /// Excelに書かれた名前からパラメータを引く. 大文字小文字も含めて完全に一致したときだけ成功する.

@@ -158,6 +158,10 @@ namespace AILeadYou.GameData
                 Intelligence = GetParameter(ParameterId.Intelligence),
                 Stress = GetParameter(ParameterId.Stress),
                 Addiction = GetParameter(ParameterId.Addiction),
+                NajimiLovePoint = GetParameter(ParameterId.NajimiLovePoint),
+                SumiruLovePoint = GetParameter(ParameterId.SumiruLovePoint),
+                RikkaLovePoint = GetParameter(ParameterId.RikkaLovePoint),
+                ReiLovePoint = GetParameter(ParameterId.ReiLovePoint),
                 CurrentDateString = FormatDate(currentDate),
                 HandledEventDateString = HandledEventDate.HasValue ? FormatDate(HandledEventDate.Value) : "",
                 Flags = Flags.ToList(),
@@ -188,6 +192,10 @@ namespace AILeadYou.GameData
             state.SetParameter(ParameterId.Intelligence, data.Intelligence);
             state.SetParameter(ParameterId.Stress, data.Stress);
             state.SetParameter(ParameterId.Addiction, data.Addiction);
+            state.SetParameter(ParameterId.NajimiLovePoint, data.NajimiLovePoint);
+            state.SetParameter(ParameterId.SumiruLovePoint, data.SumiruLovePoint);
+            state.SetParameter(ParameterId.RikkaLovePoint, data.RikkaLovePoint);
+            state.SetParameter(ParameterId.ReiLovePoint, data.ReiLovePoint);
 
             if (TryParseDate(data.CurrentDateString, out var current)) state.CurrentDate = current;
             else warnings?.Add($"日付「{data.CurrentDateString}」を読めないため、開始日にしました");

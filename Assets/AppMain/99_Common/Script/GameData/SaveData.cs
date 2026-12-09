@@ -25,6 +25,11 @@ namespace AILeadYou.GameData
         public float Intelligence;
         public float Stress;
         public float Addiction;
+        // 好感度(この版で追加. 古いセーブデータでは0になる).
+        public float NajimiLovePoint;
+        public float SumiruLovePoint;
+        public float RikkaLovePoint;
+        public float ReiLovePoint;
 
         /// <summary>今日の日付(yyyy/MM/dd).</summary>
         public string CurrentDateString = GameState.FormatDate(GameState.StartDate);

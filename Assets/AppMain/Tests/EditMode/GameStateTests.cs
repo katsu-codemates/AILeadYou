@@ -17,6 +17,7 @@ namespace AILeadYou.Tests
             Assert.AreEqual(25f, s.GetParameter(ParameterId.Entertainment));
             Assert.AreEqual(25f, s.GetParameter(ParameterId.Technology));
             Assert.AreEqual(0f, s.GetParameter(ParameterId.Appearance));
+            Assert.AreEqual(0f, s.GetParameter(ParameterId.NajimiLovePoint));
             Assert.IsEmpty(s.Flags);
         }
 
@@ -27,9 +28,11 @@ namespace AILeadYou.Tests
             s.SetParameter(ParameterId.Kindness, 250f);
             s.SetParameter(ParameterId.Stress, -5f);
             s.SetParameter(ParameterId.Politics, 120f);
+            s.SetParameter(ParameterId.ReiLovePoint, 999f);
             Assert.AreEqual(200f, s.GetParameter(ParameterId.Kindness));
             Assert.AreEqual(0f, s.GetParameter(ParameterId.Stress));
             Assert.AreEqual(100f, s.GetParameter(ParameterId.Politics));
+            Assert.AreEqual(200f, s.GetParameter(ParameterId.ReiLovePoint));
         }
 
         [Test]
@@ -102,6 +105,7 @@ namespace AILeadYou.Tests
             s.SetParameter(ParameterId.Politics, 20f);
             s.SetParameter(ParameterId.Technology, 10f);
             s.SetParameter(ParameterId.Addiction, 123.5f);
+            s.SetParameter(ParameterId.RikkaLovePoint, 42f);
             s.SetFlag("B_Flag");
             s.SetFlag("A_Flag");
             s.MarkScenarioFinished("Main_01");

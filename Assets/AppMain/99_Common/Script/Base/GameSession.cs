@@ -17,8 +17,12 @@ public static class GameSession
     /// <summary>フラグ一覧のCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
     public const string FlagListResource = "GameData/Flags";
 
+    /// <summary>イベント表のCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
+    public const string EventTableResource = "GameData/Events";
+
     static GameState current;
     static FlagList flagList;
+    static EventTable eventTable;
 
     /// <summary>
     /// 再生開始時に読み直す(エディタで「ドメインのリロード」を切っていても前回の状態が残らないように).
@@ -28,6 +32,7 @@ public static class GameSession
     {
         current = null;
         flagList = null;
+        eventTable = null;
     }
 
     static string FolderPath => Path.Combine(Application.persistentDataPath, "savedata");
@@ -50,6 +55,16 @@ public static class GameSession
         {
             if (flagList == null) flagList = LoadFlagList();
             return flagList;
+        }
+    }
+
+    /// <summary>イベント表(CSVがなければ空).</summary>
+    public static EventTable Events
+    {
+        get
+        {
+            if (eventTable == null) eventTable = LoadEventTable();
+            return eventTable;
         }
     }
 
@@ -133,5 +148,20 @@ public static class GameSession
         var list = FlagList.Parse(CsvParser.Parse(asset.text), errors);
         foreach (var e in errors) Debug.LogError("フラグ一覧: " + e);
         return list;
+    }
+
+    static EventTable LoadEventTable()
+    {
+        var asset = Resources.Load<TextAsset>(EventTableResource);
+        if (asset == null)
+        {
+            Debug.LogWarning($"イベント表 Resources/{EventTableResource}.csv がありません。イベントは起きません。");
+            return new EventTable();
+        }
+        // シナリオIDやフラグ名の確認は書き出しのときに済ませてある.
+        var errors = new List<string>();
+        var table = EventTable.Parse(CsvParser.Parse(asset.text), errors);
+        foreach (var e in errors) Debug.LogError("イベント表: " + e);
+        return table;
     }
 }

@@ -50,10 +50,13 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\FlagList.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\GameData\EventTable.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\GameData\EventSelector.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\GameState.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\SaveData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\FlagName.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\ParameterId.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\GameData\GameEvent.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\AppMain\99_Common\Script\GameData\AILeadYou.GameData.asmdef" />

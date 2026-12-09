@@ -54,6 +54,7 @@
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvParserTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\XlsxReaderTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\ScenarioIdTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\EventTableTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvWriterTests.cs" />
   </ItemGroup>
   <ItemGroup>

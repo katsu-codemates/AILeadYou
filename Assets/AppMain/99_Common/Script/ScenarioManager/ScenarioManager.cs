@@ -1,29 +1,15 @@
-using System;
+using System.Linq;
 using UnityEngine;
-using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using AILeadYou.GameData;
 
-
-// シナリオノード（分岐の設定）
-// シナリオ本文は Resources/Scenarios/<scenarioId>.csv から読むので、sheetId / sheetName は使っていない(既存アセットとの互換のため残している).
-// TODO: 分岐はシナリオのシート内に書く形へ移行予定.
-[System.Serializable]
-public class ScenarioNode
-{
-    public string sheetId;
-    public string sheetName;
-    public string scenarioId;
-    public string[] nextScenarioIds; // 分岐先のシナリオID
-}
-
-// シナリオ管理クラス
+// シナリオ管理クラス.
+// シナリオのシートに書いた命令(選択肢・条件分岐・効果・Next)を ScenarioRunner で進め、
+// セリフと選択肢を TalkWindow に出す. シナリオのつながりはすべてシートに書く.
 public class ScenarioManager : MonoBehaviour
 {
     [SerializeField] private TalkWindow talkWindow = null;
     [SerializeField] private GameView gameView = null;
-
-    // 分岐の設定（なくても再生できる。ない場合は1つのシナリオを流して終わる）
-    [SerializeField] private ScenarioConfig scenarioConfig = null;
 
     // <User> を置き換えるプレイヤー名.
     // TODO: 名前入力とセーブに対応したら、セーブデータから取る.
@@ -36,36 +22,40 @@ public class ScenarioManager : MonoBehaviour
     public async UniTask StartScenario(string scenarioId)
     {
         currentScenarioId = scenarioId;
-        await PlayCurrentScenario();
-    }
-
-    // 現在のシナリオを再生
-    private async UniTask PlayCurrentScenario()
-    {
+        bool windowOpened = false;
         try
         {
-            // 同梱したCSVから読み込み
-            var data = ScenarioLoader.Load(currentScenarioId, playerName);
-            if (data == null)
+            // Next で次のシナリオへ移るあいだはウインドウを開いたまま続ける.
+            while (!string.IsNullOrEmpty(currentScenarioId))
             {
-                // 読み込めなかった場合は止まらずに育成画面へ戻る.
-                Debug.LogError($"シナリオ {currentScenarioId} を読み込めませんでした。シナリオを終了します。");
-                await OnScenarioEnd();
-                return;
+                // 同梱したCSVから読み込み
+                var script = ScenarioLoader.Load(currentScenarioId);
+                if (script == null)
+                {
+                    // 読み込めなかった場合は止まらずに育成画面へ戻る.
+                    Debug.LogError($"シナリオ {currentScenarioId} を読み込めませんでした。シナリオを終了します。");
+                    break;
+                }
+
+                if (!windowOpened)
+                {
+                    // 最初の背景はフェードなしで出す.
+                    var firstLine = script.AllNodes().OfType<LineNode>().FirstOrDefault(l => !string.IsNullOrEmpty(l.Cells[ScenarioScript.ColPlace]));
+                    if (firstLine != null) await talkWindow.SetBg(ScenarioLoader.Clean(firstLine.Cells[ScenarioScript.ColPlace], playerName), true);
+                    await talkWindow.Open();
+                    talkWindow.BeginTalk();
+                    windowOpened = true;
+                }
+
+                string next = await Play(script);
+
+                // 最後まで(または Next まで)見たことを記録する(イベントの発生条件や「週1回まで」の判定に使う).
+                GameSession.Current.MarkScenarioFinished(currentScenarioId);
+                currentScenarioId = next;
             }
 
-            // 背景設定
-            await talkWindow.SetBg(data[0].Place, true);
-
-            // 会話開始
-            await talkWindow.Open();
-            var response = await talkWindow.TalkStart(data);
-
-            // 最後まで見たことを記録する(イベントの発生条件や「週1回まで」の判定に使う).
-            GameSession.Current.MarkScenarioFinished(currentScenarioId);
-
-            // 次のシナリオへ進む
-            await ProcessResponse(response);
+            if (windowOpened) await talkWindow.Close();
+            await OnScenarioEnd();
         }
         catch (System.OperationCanceledException)
         {
@@ -73,38 +63,49 @@ public class ScenarioManager : MonoBehaviour
         }
     }
 
-    // 選択結果から次のシナリオIDを決める(なければ null)
-    private string GetNextScenarioId(List<int> response)
+    // シナリオを1つ流す. Next で移る先のシナリオID(なければ null)を返す.
+    private async UniTask<string> Play(ScenarioScript script)
     {
-        var node = scenarioConfig != null ? scenarioConfig.GetScenarioNode(currentScenarioId) : null;
-        if (node == null || node.nextScenarioIds == null) return null;
-
-        if (response == null || response.Count == 0)
+        var runner = new ScenarioRunner(script, GameSession.Current);
+        while (true)
         {
-            // 選択肢がなく、次が1つだけならそのまま進む
-            return node.nextScenarioIds.Length == 1 ? node.nextScenarioIds[0] : null;
-        }
+            var step = runner.Next();
+            switch (step.Kind)
+            {
+                case ScenarioStepKind.Line:
+                    await talkWindow.ShowLine(ScenarioLoader.ToStoryData(step.Line, playerName));
+                    break;
 
-        // 最初の選択肢の番号で分岐
-        int choice = response[0];
-        return choice >= 0 && choice < node.nextScenarioIds.Length ? node.nextScenarioIds[choice] : null;
+                case ScenarioStepKind.Choice:
+                    runner.Choose(await Choose(step.Choice));
+                    break;
+
+                case ScenarioStepKind.End:
+                    return step.NextScenarioId;
+            }
+        }
     }
 
-    // 選択結果を処理
-    private async UniTask ProcessResponse(List<int> response)
+    // 選択肢を出して、選ばれた番号を返す.
+    private async UniTask<int> Choose(ChoiceNode choice)
     {
-        string nextScenarioId = GetNextScenarioId(response);
-        if (!string.IsNullOrEmpty(nextScenarioId))
+        var question = choice.Question.HasLine ? ScenarioLoader.ToStoryData(choice.Question, playerName) : null;
+        var options = choice.Options.Select(o => ScenarioLoader.Clean(o.Text, playerName)).ToArray();
+
+        switch (choice.Kind)
         {
-            currentScenarioId = nextScenarioId;
-            await PlayCurrentScenario();
-            return;
+            case ChoiceKind.TopicChoice:
+            case ChoiceKind.PersonalChoice:
+                // TODO: 話題パラメータ/人間パラメータを参照する選び方はこれから作る. 今はプレイヤーが自由に選ぶ.
+                Debug.Log($"{choice.Kind} の選び方はまだないため、PickableChoice と同じように選びます({choice.Row}行目)");
+                break;
         }
 
-        // シナリオ終了
-        await talkWindow.Close();
-        await OnScenarioEnd();
+        int index = await talkWindow.ShowChoice(question, options);
+        // 念のため範囲に収める(ボタンが作れなかったときは -1 が返る).
+        return Mathf.Clamp(index, 0, options.Length - 1);
     }
+
     // シナリオ終了時の処理
     private async UniTask OnScenarioEnd()
     {
@@ -117,4 +118,3 @@ public class ScenarioManager : MonoBehaviour
         await gameView.Scene.ChangeScene("03_Training");
     }
 }
-

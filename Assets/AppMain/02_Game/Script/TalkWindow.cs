@@ -111,136 +111,162 @@ public class TalkWindow : MonoBehaviour
     // *************************
 
     // -----------------------------------------------------------------
-    // 会話の開始.
+    // 会話の開始(キャラの表示をリセットする). シナリオの最初に1回呼ぶ.
     // -----------------------------------------------------------------
-    public async UniTask<List<int>> TalkStart(List<StoryData> talkList, float wordInterval = 0.1f)
+    public void BeginTalk()
+    {
+        currentLeft = "";
+        currentCenter = "";
+        currentRight = "";
+    }
+
+    // -----------------------------------------------------------------
+    // セリフを1行見せて、クリックされるまで待つ.
+    // -----------------------------------------------------------------
+    public async UniTask ShowLine(StoryData talk, float wordInterval = 0.1f)
     {
         try
         {
-            currentLeft = "";
-            currentCenter = "";
-            currentRight = "";
+            await ApplyPlaceAndBGM(talk);
+            await TypeTalk(talk, wordInterval);
 
+            currentPageCompleted = true;
+            nextArrow.gameObject.SetActive(true);
+            await UniTask.WaitUntil(() => goToNextPage == true, cancellationToken: this.gameObject.GetCancellationTokenOnDestroy());
+        }
+        catch (System.OperationCanceledException)
+        {
+            Debug.Log("ShowLine キャンセル。");
+            throw;
+        }
+    }
 
-            List<int> responseList = new List<int>();
-
-            foreach (var talk in talkList)
+    // -----------------------------------------------------------------
+    // 選択肢を出して、選ばれた番号(0始まり)を返す.
+    // question に内容があれば、そのセリフを見せてからボタンを出す(クリック待ちはしない).
+    // -----------------------------------------------------------------
+    public async UniTask<int> ShowChoice(StoryData question, string[] options, float wordInterval = 0.1f)
+    {
+        try
+        {
+            if (question != null)
             {
-
-                if (string.IsNullOrEmpty(talk.Place) == false)
+                await ApplyPlaceAndBGM(question);
+                if (string.IsNullOrEmpty(question.Talk) == false)
                 {
-                    await SetBg(talk.Place, false);
-                }
-                if (string.IsNullOrEmpty(talk.BGM) == false)
-                {
-                    await SetBGM(talk.BGM, false);
-                }
-                // 選択肢の場合.
-                if (talk.Name == "30")
-                {
-                    goToNextPage = false;
-                    currentPageCompleted = false;
-                    isSkip = false;
-                    nextArrow.gameObject.SetActive(false);
-                    SetCharacter(talk).Forget();
-
-                    string[] arr = talk.Talk.Split(','); // 文字列を「,」で分割
-
-                    var res = await selectButtonDialog.CreateButtons(true, arr);
-
-                    Debug.Log("Response = " + res);
-                    responseList.Add(res);
-
-                    goToNextPage = true;
+                    await TypeTalk(question, wordInterval);
                 }
                 else
                 {
-                    Debug.Log(talk.Name + " / " + data.GetCharacterName(talk.Name));
-                    nameText.text = data.GetCharacterName(talk.Name);
-                    talkText.text = "";
-                    goToNextPage = false;
-                    currentPageCompleted = false;
-                    isSkip = false;
-                    nextArrow.gameObject.SetActive(false);
-                    await SetCharacter(talk);
-
-                    // エフェクトの実行
-                    ExecuteEffect(talk.Effect);
-
-                    // 効果音の実行
-                    ExecuteSoundEffect(talk.soundEffect);
-
-
-                    // await UniTask.Delay((int)(0.5f * 1000f), cancellationToken: this.gameObject.GetCancellationTokenOnDestroy());
-
-                    foreach (char word in talk.Talk)
-                    {
-                        // 色替え用追加部分. *****************
-                        bool isCloseTag = false;
-                        if (word.ToString() == "<")
-                        {
-                            Debug.Log("< です。");
-                            isInTag = true;
-                        }
-                        else if (word.ToString() == ">")
-                        {
-                            Debug.Log("> です。");
-                            isInTag = false;
-                            isCloseTag = true;
-                        }
-
-
-                        if (isInTag == false && isCloseTag == false && string.IsNullOrEmpty(tagStrings) == false)
-                        {
-                            var _word = tagStrings + word;
-                            talkText.text += _word;
-                            tagStrings = "";
-                        }
-                        else if (isInTag == true || isCloseTag == true)
-                        {
-                            tagStrings += word;
-                            Debug.Log("Tab内です。");
-                            continue;
-                        }
-                        else
-                        {
-                            talkText.text += word;
-                        }
-                        // ********************************
-                        // 下の文字追加処理をコメントアウト.
-                        // talkText.text += word;
-                        // ********************************
-                        if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
-                        {
-                            isSkip = true;
-                            goToNextPage = true;
-                        }
-                        await UniTask.Delay((int)(wordInterval * 1000f), cancellationToken: this.gameObject.GetCancellationTokenOnDestroy());
-
-                        if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
-                        {
-                            isSkip = true;
-                            goToNextPage = true;
-                        }
-                        if (isSkip == true)
-                        {
-                            talkText.text = talk.Talk;
-                            break;
-                        }
-                    }
+                    await SetCharacter(question);
                 }
-
-                currentPageCompleted = true;
-                nextArrow.gameObject.SetActive(true);
-                await UniTask.WaitUntil(() => goToNextPage == true, cancellationToken: this.gameObject.GetCancellationTokenOnDestroy());
             }
 
-            return responseList;
+            goToNextPage = false;
+            currentPageCompleted = false;
+            isSkip = false;
+            nextArrow.gameObject.SetActive(false);
+
+            var res = await selectButtonDialog.CreateButtons(true, options);
+            Debug.Log("Response = " + res);
+            return res;
         }
-        catch (System.OperationCanceledException e)
+        catch (System.OperationCanceledException)
         {
-            Debug.Log("TalkStart キャンセル。");
+            Debug.Log("ShowChoice キャンセル。");
             throw;
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // 背景とBGMを切り替える(書いてあるときだけ).
+    // -----------------------------------------------------------------
+    async UniTask ApplyPlaceAndBGM(StoryData talk)
+    {
+        if (string.IsNullOrEmpty(talk.Place) == false)
+        {
+            await SetBg(talk.Place, false);
+        }
+        if (string.IsNullOrEmpty(talk.BGM) == false)
+        {
+            await SetBGM(talk.BGM, false);
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // 名前・キャラ・演出・効果音を出して、セリフを1文字ずつ表示する.
+    // -----------------------------------------------------------------
+    async UniTask TypeTalk(StoryData talk, float wordInterval)
+    {
+        Debug.Log(talk.Name + " / " + data.GetCharacterName(talk.Name));
+        nameText.text = data.GetCharacterName(talk.Name);
+        talkText.text = "";
+        goToNextPage = false;
+        currentPageCompleted = false;
+        isSkip = false;
+        nextArrow.gameObject.SetActive(false);
+        await SetCharacter(talk);
+
+        // エフェクトの実行
+        ExecuteEffect(talk.Effect);
+
+        // 効果音の実行
+        ExecuteSoundEffect(talk.soundEffect);
+
+        foreach (char word in talk.Talk)
+        {
+            // 色替え用追加部分. *****************
+            bool isCloseTag = false;
+            if (word.ToString() == "<")
+            {
+                Debug.Log("< です。");
+                isInTag = true;
+            }
+            else if (word.ToString() == ">")
+            {
+                Debug.Log("> です。");
+                isInTag = false;
+                isCloseTag = true;
+            }
+
+
+            if (isInTag == false && isCloseTag == false && string.IsNullOrEmpty(tagStrings) == false)
+            {
+                var _word = tagStrings + word;
+                talkText.text += _word;
+                tagStrings = "";
+            }
+            else if (isInTag == true || isCloseTag == true)
+            {
+                tagStrings += word;
+                Debug.Log("Tab内です。");
+                continue;
+            }
+            else
+            {
+                talkText.text += word;
+            }
+            // ********************************
+            // 下の文字追加処理をコメントアウト.
+            // talkText.text += word;
+            // ********************************
+            if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+            {
+                isSkip = true;
+                goToNextPage = true;
+            }
+            await UniTask.Delay((int)(wordInterval * 1000f), cancellationToken: this.gameObject.GetCancellationTokenOnDestroy());
+
+            if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+            {
+                isSkip = true;
+                goToNextPage = true;
+            }
+            if (isSkip == true)
+            {
+                talkText.text = talk.Talk;
+                break;
+            }
         }
     }
 

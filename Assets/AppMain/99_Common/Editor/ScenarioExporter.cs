@@ -15,6 +15,8 @@ using UnityEngine;
 ///   各シートを Assets/AppMain/Resources/Scenarios/&lt;シート名&gt;.csv に書き出す.
 ///   ・シート名がシナリオIDになる(決まりは ScenarioId を参照)
 ///   ・ブックから消えたシナリオのCSVは削除する(書き出し先はこのメニュー専用)
+///   ・命令(Choice/Option/EndChoice, If/Else/EndIf, Flag/Unflag/Param, Next/End)の書き間違い、
+///     Nextのシナリオ・フラグ名・パラメータ名がないものはエラーにする(ScenarioScript を参照)
 ///
 /// ■ ゲームデータ.xlsx
 ///   「フラグ」シート → Assets/AppMain/Resources/GameData/Flags.csv (使ってよいフラグの一覧)
@@ -117,6 +119,7 @@ public static class ScenarioExporter
         // まず全部読んで確かめてから書き出す.
         var scenarios = ReadScenarios(scenarioWorkbooks, result);
         var gameData = gameDataPath != null ? ReadGameData(gameDataPath, scenarios.Keys, result) : default;
+        CheckScenarioCommands(scenarios, gameData.flags, result);
 
         if (result.Errors.Count > 0) return result;
 
@@ -176,6 +179,21 @@ public static class ScenarioExporter
             }
         }
         return scenarios;
+    }
+
+    /// <summary>
+    /// シナリオの命令を確かめる. フラグ一覧(ゲームデータ.xlsx)がなければフラグ名の確認はしない.
+    /// </summary>
+    static void CheckScenarioCommands(Dictionary<string, (string workbook, List<string[]> rows)> scenarios, FlagList flags, ExportResult result)
+    {
+        // シナリオIDは大文字小文字まで一致したものだけを「ある」とみなす(Resources.Loadの結果が環境で変わらないように).
+        var knownIds = new HashSet<string>(scenarios.Keys, StringComparer.Ordinal);
+        foreach (var kv in scenarios.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            var errors = new List<string>();
+            ScenarioScript.Parse(kv.Value.rows, errors, knownIds, flags);
+            foreach (var e in errors) result.Errors.Add($"{kv.Value.workbook}「{kv.Key}」シート {e}");
+        }
     }
 
     static void WriteScenarios(string projectRoot, Dictionary<string, (string workbook, List<string[]> rows)> scenarios, ExportResult result)

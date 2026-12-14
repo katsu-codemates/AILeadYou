@@ -8,24 +8,35 @@ namespace AILeadYou.GameData
     /// イベント表とゲームの状態から、今起こすイベントを選ぶ.
     ///
     /// 1. 指定したタイミングのイベントのうち、確率以外の条件がすべてそろったものを集める
+    ///    (AfterSchool は土日祝には起きない. 「場所」を書いたイベントはその場所でだけ起きる)
     /// 2. 優先度の大きい順(同じなら表の上の行から)に、確率でくじを引く
     /// 3. 最初に当たった1つを返す(なければ null)
     /// </summary>
     public static class EventSelector
     {
         /// <summary>
-        /// 今起こすイベントを選ぶ.
+        /// 今起こすイベントを選ぶ(場所や祝日を使わないとき用の短い書き方).
         /// </summary>
         /// <param name="isHoliday">その日が土日祝か(曜日の Weekday / Holiday に使う)</param>
         /// <param name="random">確率のくじに使う. null なら日付とタイミングから決まる乱数を使う</param>
         public static GameEvent Select(EventTable table, GameState state, EventTiming timing, DateTime date,
                                        bool isHoliday, Random random = null)
         {
-            if (table == null || state == null) return null;
-            random = random ?? RandomFor(date, timing);
+            return Select(table, state, timing, new EventContext { Date = date, IsHoliday = isHoliday }, random);
+        }
+
+        /// <summary>
+        /// 今起こすイベントを選ぶ.
+        /// </summary>
+        /// <param name="random">確率のくじに使う. null なら日付とタイミングから決まる乱数を使う</param>
+        public static GameEvent Select(EventTable table, GameState state, EventTiming timing, EventContext context,
+                                       Random random = null)
+        {
+            if (table == null || state == null || context == null) return null;
+            random = random ?? RandomFor(context.Date, timing);
 
             var candidates = table.Events
-                .Where(e => e.Timing == timing && IsAvailable(table, e, state, date, isHoliday))
+                .Where(e => e.Timing == timing && IsAvailable(table, e, state, context))
                 .OrderByDescending(e => e.Priority)
                 .ThenBy(e => e.Row);
 
@@ -43,10 +54,22 @@ namespace AILeadYou.GameData
         /// </summary>
         public static bool IsAvailable(EventTable table, GameEvent ev, GameState state, DateTime date, bool isHoliday)
         {
-            date = date.Date;
+            return IsAvailable(table, ev, state, new EventContext { Date = date, IsHoliday = isHoliday });
+        }
 
+        /// <summary>
+        /// 確率以外の条件がすべてそろっているか.
+        /// </summary>
+        public static bool IsAvailable(EventTable table, GameEvent ev, GameState state, EventContext context)
+        {
+            var date = context.Date.Date;
+
+            // 放課後は学校のある日だけ.
+            if (ev.Timing == EventTiming.AfterSchool && context.IsHoliday) return false;
+
+            if (ev.Places.Count > 0 && (context.Place == null || !ev.Places.Contains(context.Place.Value))) return false;
             if (ev.Dates != null && !ev.Dates.Contains(date)) return false;
-            if (ev.Days != null && !ev.Days.Matches(date, isHoliday)) return false;
+            if (ev.Days != null && !ev.Days.Matches(date, context.IsHoliday, context.IsPublicHoliday)) return false;
 
             if (ev.MaxCount > 0 && state.GetScenarioFinishCount(ev.ScenarioId) >= ev.MaxCount) return false;
 

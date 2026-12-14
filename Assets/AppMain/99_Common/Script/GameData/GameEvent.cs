@@ -9,9 +9,9 @@ namespace AILeadYou.GameData
     {
         /// <summary>その日になったとき.</summary>
         Day,
-        /// <summary>平日の放課後(一緒に帰るなど).</summary>
+        /// <summary>学校のある日(土日祝以外)の放課後(一緒に帰るなど). 平日の行動のあとに選ぶ.</summary>
         AfterSchool,
-        /// <summary>外出先.</summary>
+        /// <summary>外出先(場所を選んでパラメータが上がったあとに選ぶ). 「場所」列で場所をしぼれる.</summary>
         Outing,
     }
 
@@ -28,6 +28,8 @@ namespace AILeadYou.GameData
         public MonthDayRange Dates;
         /// <summary>曜日の条件. null ならいつでも.</summary>
         public DayCondition Days;
+        /// <summary>起きてよい外出先(Outing だけ). 空ならどこでも.</summary>
+        public List<PlaceId> Places = new List<PlaceId>();
 
         public List<string> RequiredScenarios = new List<string>();
         public List<string> RequiredFlags = new List<string>();
@@ -80,14 +82,19 @@ namespace AILeadYou.GameData
         public bool Weekday;
         /// <summary>土日祝.</summary>
         public bool Holiday;
+        /// <summary>祝日だけ(土日は含まない. 振替休日は含む).</summary>
+        public bool PublicHoliday;
         /// <summary>書かれた順の文字(書き出し用).</summary>
         public readonly List<string> Tokens = new List<string>();
 
-        public bool Matches(DateTime date, bool isHoliday)
+        /// <param name="isHoliday">土日祝か</param>
+        /// <param name="isPublicHoliday">祝日(振替休日を含む)か</param>
+        public bool Matches(DateTime date, bool isHoliday, bool isPublicHoliday = false)
         {
             if (DaysOfWeek.Contains(date.DayOfWeek)) return true;
             if (Weekday && !isHoliday) return true;
             if (Holiday && isHoliday) return true;
+            if (PublicHoliday && isPublicHoliday) return true;
             return false;
         }
 
@@ -119,5 +126,19 @@ namespace AILeadYou.GameData
         {
             return $"{Parameter}{Operator}{Value.ToString(CultureInfo.InvariantCulture)}";
         }
+    }
+
+    /// <summary>
+    /// イベントを選ぶときの「いつ・どこで」.
+    /// </summary>
+    public class EventContext
+    {
+        public DateTime Date;
+        /// <summary>土日祝か.</summary>
+        public bool IsHoliday;
+        /// <summary>祝日(振替休日を含む)か.</summary>
+        public bool IsPublicHoliday;
+        /// <summary>外出先(Outing のとき).</summary>
+        public PlaceId? Place;
     }
 }

@@ -7,6 +7,7 @@ using UnityEngine.UI;
 using TMPro;
 using UnityEngine.Events;
 using System.Threading.Tasks;
+using AILeadYou.GameData;
 
 public class TrainingView : ViewBase
 {
@@ -58,8 +59,16 @@ public class TrainingView : ViewBase
     {
         base.OnViewOpened();
         LoadParameters();
-        // その日のイベントや平日の自動進行を再開する.
-        gameCalendar.ResumeProgress();
+        if (gameCalendar.IsTodayDone)
+        {
+            // 放課後・外出のイベントから戻ったところなので、その日は終わり. 次の日へ進む.
+            CommonEventAfter();
+        }
+        else
+        {
+            // その日のイベントや平日の自動進行を再開する.
+            gameCalendar.ResumeProgress();
+        }
     }
 
     // --------------------------------------------
@@ -359,7 +368,7 @@ public class TrainingView : ViewBase
         playerParameter.IncreaseAppearance(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
-        CommonEventAfter();
+        FinishOuting(PlaceId.Gym);
     }
     public void OnAmusementParkButtonClicked()
     {
@@ -367,7 +376,7 @@ public class TrainingView : ViewBase
         playerParameter.IncreaseToughness(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
-        CommonEventAfter();
+        FinishOuting(PlaceId.Amusement);
     }
     public void OnOrphanageButtuonClicked()
     {
@@ -375,7 +384,7 @@ public class TrainingView : ViewBase
         playerParameter.IncreaseKindness(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
-        CommonEventAfter();
+        FinishOuting(PlaceId.Orphanage);
     }
     public void OnGameCenterButtonClicked()
     {
@@ -383,12 +392,22 @@ public class TrainingView : ViewBase
         playerParameter.IncreaseIntelligence(10f);
         playerParameter.DecreaseStress(gotStress);
         map.gameObject.SetActive(false);
-        CommonEventAfter();
+        FinishOuting(PlaceId.Museum);
     }
     public void OnSuperMarketButtonClicked()
     {
         if (!CanAcceptPlayerAction()) return;
         map.gameObject.SetActive(false);
+        FinishOuting(PlaceId.GStore);
+    }
+    // --------------------------------------------
+    // 外出の締め. 外出先のイベント(Outing)があればシナリオへ行き、なければ次の日へ進む.
+    // 今のボタンは仕様書の場所に対応させている: サロン→Gym, 遊園地→Amusement, 児童養護施設→Orphanage,
+    // ゲームセンター→Museum, スーパー→GStore.
+    // --------------------------------------------
+    void FinishOuting(PlaceId place)
+    {
+        if (gameCalendar.TryTriggerOutingEvent(place)) return;
         CommonEventAfter();
     }
     // --------------------------------------------

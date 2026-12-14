@@ -251,6 +251,14 @@ public class GameCalendar : MonoBehaviour
             // 演出完了を待つ
             yield return new WaitUntil(() => isWeekdayActionComplete);
 
+            // 放課後のイベント(一緒に帰るなど). 当たったらシナリオへ行き、戻ったら次の日へ進む.
+            if (TryTriggerAfterSchoolEvent())
+            {
+                isAutoProgressing = false;
+                isProgressRunning = false;
+                yield break;
+            }
+
             // 次の日へ進む
             currentDate = currentDate.AddDays(1);
             Debug.Log($"平日が進みました: {CurrentDateString}");
@@ -292,6 +300,62 @@ public class GameCalendar : MonoBehaviour
     // }
 
     #region イベント制御メソッド
+    /// <summary>
+    /// 放課後(AfterSchool)のイベントを選び、あればシナリオへ行く.
+    /// その日に Day のイベントが起きていたら選ばない(1日1本まで).
+    /// </summary>
+    /// <returns>シナリオへ行くなら true</returns>
+    private bool TryTriggerAfterSchoolEvent()
+    {
+        if (handledEventDate == currentDate.Date) return false;
+        var gameEvent = EventSelector.Select(GameSession.Events, GameSession.Current, EventTiming.AfterSchool, ContextFor(currentDate));
+        if (gameEvent == null) return false;
+        StartDayEndingEvent(gameEvent);
+        return true;
+    }
+
+    /// <summary>
+    /// 外出先で起きるイベント(Outing)を選び、あればシナリオへ行く(TrainingViewの外出ボタンから呼ぶ).
+    /// パラメータを上げたあとに呼ぶ. シナリオから戻ると次の日へ進む.
+    /// </summary>
+    /// <returns>シナリオへ行くなら true(このときは日付を進めない)</returns>
+    public bool TryTriggerOutingEvent(PlaceId place)
+    {
+        if (isEventOccurring || isProgressRunning) return false;
+        var gameEvent = EventSelector.Select(GameSession.Events, GameSession.Current, EventTiming.Outing, ContextFor(currentDate, place));
+        if (gameEvent == null) return false;
+        StartDayEndingEvent(gameEvent);
+        return true;
+    }
+
+    /// <summary>
+    /// その日の行動のあとに起きるイベント(放課後・外出)のシナリオへ行く.
+    /// 「今日の行動は終わった」と記録しておき、育成画面に戻ったら次の日へ進む(TrainingView.OnViewOpened).
+    /// </summary>
+    private void StartDayEndingEvent(GameEvent gameEvent)
+    {
+        isEventOccurring = true;
+        GameSession.Current.DayDoneDate = currentDate.Date;
+        Debug.Log($"イベント発生({gameEvent.Timing})：{CurrentDateString} - {gameEvent.ScenarioId}");
+        CurrentEventScenarioId = gameEvent.ScenarioId;
+        trainingView.Scene.ChangeScene("02_Game").Forget();
+    }
+
+    /// <summary>今日の行動はもう終わっているか(放課後・外出のイベントから戻ったところ).</summary>
+    public bool IsTodayDone => GameSession.Current.DayDoneDate.HasValue && GameSession.Current.DayDoneDate.Value.Date == currentDate.Date;
+
+    /// <summary>イベントを選ぶときの「いつ・どこで」.</summary>
+    private EventContext ContextFor(DateTime date, PlaceId? place = null)
+    {
+        return new EventContext
+        {
+            Date = date,
+            IsHoliday = IsOperableDay(date),
+            IsPublicHoliday = IsJapaneseHoliday(date),
+            Place = place,
+        };
+    }
+
     /// <summary>
     /// イベントを発生させてGameSceneに移動
     /// </summary>
@@ -347,7 +411,7 @@ public class GameCalendar : MonoBehaviour
     /// </summary>
     private GameEvent FindEvent(DateTime date)
     {
-        return EventSelector.Select(GameSession.Events, GameSession.Current, EventTiming.Day, date, IsOperableDay(date));
+        return EventSelector.Select(GameSession.Events, GameSession.Current, EventTiming.Day, ContextFor(date));
     }
 
     /// <summary>

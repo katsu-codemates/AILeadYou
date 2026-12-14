@@ -19,6 +19,7 @@ namespace AILeadYou.GameData
         public const string ColTiming = "タイミング";
         public const string ColDate = "日付";
         public const string ColDays = "曜日";
+        public const string ColPlaces = "場所";
         public const string ColRequiredScenarios = "必要な終了済み";
         public const string ColRequiredFlags = "必要なフラグ";
         public const string ColForbiddenFlags = "立っていてはいけないフラグ";
@@ -33,7 +34,7 @@ namespace AILeadYou.GameData
         /// <summary>書き出すときの列の順番.</summary>
         static readonly string[] OutputColumns =
         {
-            ColScenarioId, ColTiming, ColDate, ColDays, ColRequiredScenarios, ColRequiredFlags, ColForbiddenFlags,
+            ColScenarioId, ColTiming, ColDate, ColDays, ColPlaces, ColRequiredScenarios, ColRequiredFlags, ColForbiddenFlags,
             ColParameters, ColProbability, ColGroup, ColInterval, ColMaxCount, ColPriority,
         };
 
@@ -124,6 +125,14 @@ namespace AILeadYou.GameData
                 ev.Dates = ParseDates(Cell(ColDate), rowErrors);
                 ev.Days = ParseDays(Cell(ColDays), rowErrors);
 
+                foreach (var name in SplitList(Cell(ColPlaces)))
+                {
+                    if (PlaceIds.TryParse(name, out var place)) ev.Places.Add(place);
+                    else rowErrors.Add($"{ColPlaces}「{name}」はありません(使える場所: {PlaceIds.NameList})");
+                }
+                if (ev.Places.Count > 0 && timing != nameof(EventTiming.Outing))
+                    rowErrors.Add($"{ColPlaces}はタイミングが Outing の行にだけ書けます");
+
                 foreach (var id in SplitList(Cell(ColRequiredScenarios)))
                 {
                     var e = ScenarioId.GetError(id);
@@ -188,6 +197,7 @@ namespace AILeadYou.GameData
                     ev.Timing.ToString(),
                     ev.Dates?.ToString() ?? "",
                     ev.Days?.ToString() ?? "",
+                    string.Join(",", ev.Places),
                     string.Join(",", ev.RequiredScenarios),
                     string.Join(",", ev.RequiredFlags),
                     string.Join(",", ev.ForbiddenFlags),
@@ -274,9 +284,10 @@ namespace AILeadYou.GameData
                 if (DayNames.TryGetValue(item, out var dow)) cond.DaysOfWeek.Add(dow);
                 else if (item == "Weekday") cond.Weekday = true;
                 else if (item == "Holiday") cond.Holiday = true;
+                else if (item == "PublicHoliday") cond.PublicHoliday = true;
                 else
                 {
-                    errors.Add($"{ColDays}「{item}」は使えません(使えるもの: Mon, Tue, Wed, Thu, Fri, Sat, Sun, Weekday, Holiday)");
+                    errors.Add($"{ColDays}「{item}」は使えません(使えるもの: Mon, Tue, Wed, Thu, Fri, Sat, Sun, Weekday, Holiday, PublicHoliday)");
                     continue;
                 }
                 cond.Tokens.Add(item);

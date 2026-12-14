@@ -35,6 +35,8 @@ namespace AILeadYou.GameData
         public string CurrentDateString = GameState.FormatDate(GameState.StartDate);
         /// <summary>最後にイベントを発生させた日付(未発生なら空文字).</summary>
         public string HandledEventDateString = "";
+        /// <summary>その日の行動(放課後・外出のイベント)を終えた日付(なければ空文字). 育成画面に戻ったら次の日へ進む.</summary>
+        public string DayDoneDateString = "";
 
         /// <summary>立っているフラグ.</summary>
         public List<string> Flags = new List<string>();

@@ -184,7 +184,7 @@ namespace AILeadYou.Tests
 
             var rows = table.ToRows();
             CollectionAssert.AreEqual(
-                new[] { "Main_01", "Day", "4/8", "Sat,Sun", "", "", "", "Kindness>=40", "15", "", "", "1", "10" }, rows[1]);
+                new[] { "Main_01", "Day", "4/8", "Sat,Sun", "", "", "", "", "Kindness>=40", "15", "", "", "1", "10" }, rows[1]);
 
             var again = EventTable.Parse(rows, errors);
             Assert.IsEmpty(errors);
@@ -368,6 +368,105 @@ namespace AILeadYou.Tests
             var t = Table(Row("Main_01", prob: "50"));
             int hits = Enumerable.Range(0, 1000).Count(i => EventSelector.Select(t, new GameState(), EventTiming.Day, Sat, true, new Random(i)) != null);
             Assert.That(hits, Is.InRange(400, 600));
+        }
+    }
+
+    public class EventPlaceAndHolidayTests
+    {
+        static readonly string[] Header = { "シナリオID", "タイミング", "曜日", "場所", "確率" };
+
+        static EventTable Parse(out List<string> errors, params string[][] body)
+        {
+            var rows = new List<string[]> { Header };
+            rows.AddRange(body);
+            errors = new List<string>();
+            return EventTable.Parse(rows, errors);
+        }
+
+        static EventTable Table(params string[][] body)
+        {
+            var table = Parse(out var errors, body);
+            Assert.IsEmpty(errors, string.Join("\n", errors));
+            return table;
+        }
+
+        static readonly DateTime Mon = new DateTime(2025, 4, 7);
+        static readonly DateTime Sat = new DateTime(2025, 4, 12);
+        static readonly DateTime ShowaDay = new DateTime(2025, 4, 29); // 火曜の祝日
+
+        static string Pick(EventTable t, EventTiming timing, DateTime date, bool holiday, bool publicHoliday = false, PlaceId? place = null)
+        {
+            var ctx = new EventContext { Date = date, IsHoliday = holiday, IsPublicHoliday = publicHoliday, Place = place };
+            return EventSelector.Select(t, new GameState(), timing, ctx)?.ScenarioId;
+        }
+
+        [Test]
+        public void 場所を書いたOutingはその場所でだけ起きる()
+        {
+            var t = Table(new[] { "Outing_Rikka_01", "Outing", "Sun", "Gym", "" },
+                          new[] { "Outing_Any_01", "Outing", "", "", "" });
+            var sun = Sat.AddDays(1);
+            Assert.AreEqual("Outing_Rikka_01", Pick(t, EventTiming.Outing, sun, true, place: PlaceId.Gym));
+            Assert.AreEqual("Outing_Any_01", Pick(t, EventTiming.Outing, sun, true, place: PlaceId.Museum));
+            Assert.AreEqual("Outing_Any_01", Pick(t, EventTiming.Outing, Sat, true, place: PlaceId.Gym));
+        }
+
+        [Test]
+        public void 場所は複数書ける()
+        {
+            var t = Table(new[] { "Outing_Najimi_01", "Outing", "", "Amusement, Park", "" });
+            CollectionAssert.AreEqual(new[] { PlaceId.Amusement, PlaceId.Park }, t.Events[0].Places);
+            Assert.AreEqual("Outing_Najimi_01", Pick(t, EventTiming.Outing, Sat, true, place: PlaceId.Park));
+            Assert.IsNull(Pick(t, EventTiming.Outing, Sat, true, place: PlaceId.Zoo));
+            Assert.IsNull(Pick(t, EventTiming.Outing, Sat, true));
+            Assert.AreEqual("Amusement,Park", t.ToRows()[1][4]);
+        }
+
+        [Test]
+        public void 場所の書き間違いとOuting以外の場所はエラー()
+        {
+            Parse(out var errors, new[] { "Outing_01", "Outing", "", "AmusementPark", "" });
+            Assert.That(errors, Has.Some.Contains("場所「AmusementPark」はありません"));
+
+            Parse(out errors, new[] { "WalkHome_01", "AfterSchool", "", "Gym", "" });
+            Assert.That(errors, Has.Some.Contains("Outing の行にだけ"));
+        }
+
+        [Test]
+        public void 放課後は学校のある日だけ()
+        {
+            var t = Table(new[] { "WalkHome_Najimi_01", "AfterSchool", "", "", "" });
+            Assert.AreEqual("WalkHome_Najimi_01", Pick(t, EventTiming.AfterSchool, Mon, false));
+            Assert.IsNull(Pick(t, EventTiming.AfterSchool, Sat, true));
+            Assert.IsNull(Pick(t, EventTiming.AfterSchool, ShowaDay, true, true));
+        }
+
+        [Test]
+        public void PublicHolidayは祝日だけ()
+        {
+            var t = Table(new[] { "Outing_Rei_01", "Outing", "PublicHoliday", "Museum", "" });
+            Assert.AreEqual("Outing_Rei_01", Pick(t, EventTiming.Outing, ShowaDay, true, true, PlaceId.Museum));
+            Assert.IsNull(Pick(t, EventTiming.Outing, Sat, true, false, PlaceId.Museum));
+            Assert.AreEqual("PublicHoliday", t.ToRows()[1][3]);
+        }
+
+        [Test]
+        public void 行動済みの日付をセーブデータに残す()
+        {
+            var state = new GameState { CurrentDate = Mon };
+            Assert.IsFalse(state.IsTodayDone);
+            state.DayDoneDate = Mon;
+            Assert.IsTrue(state.IsTodayDone);
+
+            var loaded = GameState.FromSaveData(state.ToSaveData());
+            Assert.AreEqual(Mon, loaded.DayDoneDate);
+            Assert.IsTrue(loaded.IsTodayDone);
+
+            loaded.CurrentDate = Mon.AddDays(1);
+            Assert.IsFalse(loaded.IsTodayDone);
+
+            // 古いセーブデータ(この項目がない)はそのまま読める.
+            Assert.IsNull(GameState.FromSaveData(new SaveData()).DayDoneDate);
         }
     }
 }

@@ -207,7 +207,7 @@ namespace AILeadYou.GameData
         // ------------------------------------------------------------------
 
         /// <summary>半角の , で区切る(全角の 、 , も許す).</summary>
-        static IEnumerable<string> SplitList(string text)
+        internal static IEnumerable<string> SplitList(string text)
         {
             if (string.IsNullOrEmpty(text)) yield break;
             foreach (var part in text.Split(',', '、', '，', '\n'))

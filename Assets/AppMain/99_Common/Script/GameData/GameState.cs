@@ -53,13 +53,34 @@ namespace AILeadYou.GameData
         public float GetParameter(ParameterId id) => parameters[(int)id];
 
         /// <summary>
-        /// 値をそのまま入れる(0〜上限に収める).
-        /// 話題パラメータの合計を100に保つ調整は PlayerParameter が行う.
+        /// 値をそのまま入れる(0〜上限に収める). 話題パラメータでも、ほかの3つは動かさない.
+        /// セーブデータの読み込み用. ゲーム中に値を変えるときは ChangeParameter を使う.
         /// </summary>
         public void SetParameter(ParameterId id, float value)
         {
             if (float.IsNaN(value)) value = 0f;
             parameters[(int)id] = Math.Max(0f, Math.Min(ParameterIds.Max(id), value));
+        }
+
+        /// <summary>
+        /// ゲーム中に値を変える(シナリオの Param など). 0〜上限に収める.
+        /// 話題パラメータは、ほかの3つを今の比率のまま増減させて合計を100に保つ
+        /// (ほかの3つがすべて0なら、残りを3等分する).
+        /// </summary>
+        public void ChangeParameter(ParameterId id, float value)
+        {
+            SetParameter(id, value);
+            if (!ParameterIds.IsTopic(id)) return;
+
+            float rest = ParameterIds.TopicMax - parameters[(int)id];
+            var others = ParameterIds.All.Where(p => ParameterIds.IsTopic(p) && p != id).ToList();
+            float otherTotal = others.Sum(p => parameters[(int)p]);
+            foreach (var p in others)
+            {
+                parameters[(int)p] = otherTotal > 0.0001f
+                    ? parameters[(int)p] * rest / otherTotal
+                    : rest / others.Count;
+            }
         }
 
         // ----------------------------------------------------------------

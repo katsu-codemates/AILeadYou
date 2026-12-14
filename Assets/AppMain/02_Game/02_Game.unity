@@ -402,7 +402,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   talkWindow: {fileID: 1806328251}
   gameView: {fileID: 55987720}
-  scenarioConfig: {fileID: 11400000, guid: b5b6e059fabae4e49999fb1755cbf38e, type: 2}
 --- !u!82 &55987722
 AudioSource:
   m_ObjectHideFlags: 0

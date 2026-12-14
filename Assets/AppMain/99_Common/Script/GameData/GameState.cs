@@ -36,6 +36,15 @@ namespace AILeadYou.GameData
         /// <summary>最後にイベントを発生させた日付(同じ日に二度起こさないため).</summary>
         public DateTime? HandledEventDate { get; set; }
 
+        /// <summary>
+        /// その日の行動を終えた日付. 放課後や外出のイベントでシナリオへ行ったときに入れ、
+        /// 育成画面に戻ったら(同じ日なら)次の日へ進む.
+        /// </summary>
+        public DateTime? DayDoneDate { get; set; }
+
+        /// <summary>今日の行動はもう終わっているか.</summary>
+        public bool IsTodayDone => DayDoneDate.HasValue && DayDoneDate.Value.Date == currentDate;
+
         // ----------------------------------------------------------------
         // パラメータ
         // ----------------------------------------------------------------
@@ -185,6 +194,7 @@ namespace AILeadYou.GameData
                 ReiLovePoint = GetParameter(ParameterId.ReiLovePoint),
                 CurrentDateString = FormatDate(currentDate),
                 HandledEventDateString = HandledEventDate.HasValue ? FormatDate(HandledEventDate.Value) : "",
+                DayDoneDateString = DayDoneDate.HasValue ? FormatDate(DayDoneDate.Value) : "",
                 Flags = Flags.ToList(),
                 FinishedScenarios = finishedScenarios
                     .OrderBy(kv => kv.Key, StringComparer.Ordinal)
@@ -225,6 +235,12 @@ namespace AILeadYou.GameData
             {
                 if (TryParseDate(data.HandledEventDateString, out var handled)) state.HandledEventDate = handled;
                 else warnings?.Add($"イベント済みの日付「{data.HandledEventDateString}」を読めないため、飛ばしました");
+            }
+
+            if (!string.IsNullOrEmpty(data.DayDoneDateString))
+            {
+                if (TryParseDate(data.DayDoneDateString, out var done)) state.DayDoneDate = done;
+                else warnings?.Add($"行動済みの日付「{data.DayDoneDateString}」を読めないため、飛ばしました");
             }
 
             if (data.Flags != null)

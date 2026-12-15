@@ -36,6 +36,13 @@ public class ChatNode : MonoBehaviour
             chatBoard.color = new Color(1f, 1f, 1f);
             chatIcon.transform.SetSiblingIndex(0);
         }
+
+        if (chatData.roll == ChatRoll.SYSTEM)
+        {
+            chatIcon.gameObject.SetActive(false);
+            layoutGroup.childAlignment = TextAnchor.MiddleCenter;
+            chatBoard.color = new Color(0.85f, 0.85f, 0.85f);
+        }
     }
 
     // Start is called before the first frame update

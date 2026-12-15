@@ -13,6 +13,8 @@ namespace AILeadYou.GameData
         AfterSchool,
         /// <summary>外出先(場所を選んでパラメータが上がったあとに選ぶ). 「場所」列で場所をしぼれる.</summary>
         Outing,
+        /// <summary>デートの日(予約した日). 「相手」列のヒロインとのデートで起きる.</summary>
+        Date,
     }
 
     /// <summary>
@@ -30,6 +32,8 @@ namespace AILeadYou.GameData
         public DayCondition Days;
         /// <summary>起きてよい外出先(Outing だけ). 空ならどこでも.</summary>
         public List<PlaceId> Places = new List<PlaceId>();
+        /// <summary>デートの相手(Date の行だけ. Date の行では必ず入る).</summary>
+        public HeroineId? Heroine;
 
         public List<string> RequiredScenarios = new List<string>();
         public List<string> RequiredFlags = new List<string>();
@@ -140,5 +144,7 @@ namespace AILeadYou.GameData
         public bool IsPublicHoliday;
         /// <summary>外出先(Outing のとき).</summary>
         public PlaceId? Place;
+        /// <summary>デートの相手(Date のとき).</summary>
+        public HeroineId? Heroine;
     }
 }

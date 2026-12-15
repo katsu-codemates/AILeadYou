@@ -24,6 +24,7 @@ namespace AILeadYou.Tests
         [TestCase("Flag__A")]
         [TestCase("Flag-A")]
         [TestCase("Flag A")]
+        [TestCase("Main_01")]
         [TestCase("")]
         [TestCase(null)]
         public void 決まりに合わないフラグ名(string name)

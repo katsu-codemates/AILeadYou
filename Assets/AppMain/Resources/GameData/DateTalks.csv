@@ -1,0 +1,7 @@
+ヒロイン,種類,文,条件
+Najimi,Invite,今度の休み、一緒に出かけない？,
+Najimi,Invite,なじみ、次の休みって空いてる？,
+Najimi,Accept,いいよ！どこ行く？,
+Najimi,Accept,えっ、ほんと！？絶対行く！,NajimiLovePoint>=50
+Najimi,Decline,ごめん、その日は用事があって…,
+Najimi,Decline,うーん、また今度ね,

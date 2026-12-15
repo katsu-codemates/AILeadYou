@@ -20,6 +20,7 @@ namespace AILeadYou.GameData
         public const string ColDate = "日付";
         public const string ColDays = "曜日";
         public const string ColPlaces = "場所";
+        public const string ColHeroine = "相手";
         public const string ColRequiredScenarios = "必要な終了済み";
         public const string ColRequiredFlags = "必要なフラグ";
         public const string ColForbiddenFlags = "立っていてはいけないフラグ";
@@ -34,7 +35,7 @@ namespace AILeadYou.GameData
         /// <summary>書き出すときの列の順番.</summary>
         static readonly string[] OutputColumns =
         {
-            ColScenarioId, ColTiming, ColDate, ColDays, ColPlaces, ColRequiredScenarios, ColRequiredFlags, ColForbiddenFlags,
+            ColScenarioId, ColTiming, ColHeroine, ColDate, ColDays, ColPlaces, ColRequiredScenarios, ColRequiredFlags, ColForbiddenFlags,
             ColParameters, ColProbability, ColGroup, ColInterval, ColMaxCount, ColPriority,
         };
 
@@ -133,6 +134,18 @@ namespace AILeadYou.GameData
                 if (ev.Places.Count > 0 && timing != nameof(EventTiming.Outing))
                     rowErrors.Add($"{ColPlaces}はタイミングが Outing の行にだけ書けます");
 
+                string heroine = Cell(ColHeroine);
+                if (heroine.Length > 0)
+                {
+                    if (HeroineIds.TryParse(heroine, out var h)) ev.Heroine = h;
+                    else rowErrors.Add($"{ColHeroine}「{heroine}」はいません(使える名前: {HeroineIds.NameList})");
+                    if (timing != nameof(EventTiming.Date)) rowErrors.Add($"{ColHeroine}はタイミングが Date の行にだけ書けます");
+                }
+                else if (timing == nameof(EventTiming.Date))
+                {
+                    rowErrors.Add($"タイミングが Date の行には{ColHeroine}を書いてください(使える名前: {HeroineIds.NameList})");
+                }
+
                 foreach (var id in SplitList(Cell(ColRequiredScenarios)))
                 {
                     var e = ScenarioId.GetError(id);
@@ -195,6 +208,7 @@ namespace AILeadYou.GameData
                 {
                     ev.ScenarioId,
                     ev.Timing.ToString(),
+                    ev.Heroine?.ToString() ?? "",
                     ev.Dates?.ToString() ?? "",
                     ev.Days?.ToString() ?? "",
                     string.Join(",", ev.Places),

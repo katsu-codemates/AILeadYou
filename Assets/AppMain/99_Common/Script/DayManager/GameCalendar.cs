@@ -227,6 +227,13 @@ public class GameCalendar : MonoBehaviour
             yield break;
         }
 
+        // デートの日なら(その日のイベントのあとに)デートのシナリオへ行く
+        if (TryTriggerDate())
+        {
+            isProgressRunning = false;
+            yield break;
+        }
+
         // 現在の日が操作可能であればスキップしない
         if (IsOperableDay(currentDate))
         {
@@ -276,6 +283,10 @@ public class GameCalendar : MonoBehaviour
         {
             Debug.Log($"イベント発生日に到達: {CurrentDateString}");
             TriggerEvent();
+        }
+        else if (TryTriggerDate())
+        {
+            Debug.Log($"デートの日に到達: {CurrentDateString}");
         }
         else
         {
@@ -340,6 +351,43 @@ public class GameCalendar : MonoBehaviour
         CurrentEventScenarioId = gameEvent.ScenarioId;
         trainingView.Scene.ChangeScene("02_Game").Forget();
     }
+
+    /// <summary>
+    /// 今日がデートの日なら、デートのイベント(タイミング Date, 相手 = 予約した相手)を選んでシナリオへ行く.
+    /// 予約はここで消す(シナリオから戻ると次の日へ進む). デートのイベントがなければ警告を出して予約を消す.
+    /// 予約の日を過ぎていたら(セーブのやり直しなど)予約を消す.
+    /// </summary>
+    /// <returns>シナリオへ行くなら true</returns>
+    private bool TryTriggerDate()
+    {
+        var state = GameSession.Current;
+        if (!state.HasDateReservation) return false;
+
+        var reserved = state.DateReservedDate.Value.Date;
+        var heroine = state.DateHeroine.Value;
+        if (reserved < currentDate.Date)
+        {
+            Debug.LogWarning($"{reserved:M/d} の {heroine} とのデートの予約を過ぎていたため、取り消しました");
+            state.ClearDateReservation();
+            return false;
+        }
+        if (reserved != currentDate.Date) return false;
+
+        state.ClearDateReservation();
+        var context = ContextFor(currentDate);
+        context.Heroine = heroine;
+        var gameEvent = EventSelector.Select(GameSession.Events, state, EventTiming.Date, context);
+        if (gameEvent == null)
+        {
+            Debug.LogWarning($"{heroine} とのデートのイベント(タイミング Date)で今日起きるものがないため、デートを取り消しました");
+            return false;
+        }
+        StartDayEndingEvent(gameEvent);
+        return true;
+    }
+
+    /// <summary>その日が土日祝か(デートの予約日を決めるのに使う).</summary>
+    public bool IsHoliday(DateTime date) => IsOperableDay(date);
 
     /// <summary>今日の行動はもう終わっているか(放課後・外出のイベントから戻ったところ).</summary>
     public bool IsTodayDone => GameSession.Current.DayDoneDate.HasValue && GameSession.Current.DayDoneDate.Value.Date == currentDate.Date;

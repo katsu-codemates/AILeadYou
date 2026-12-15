@@ -416,7 +416,31 @@ public class TrainingView : ViewBase
     public void OnInviteGirlsButtonClicked()
     {
         if (!CanAcceptPlayerAction()) return;
-        mailAppWindow.Open().Forget();
+        InviteGirl().Forget();
+    }
+    // メール画面で相手を選んで誘う. 誘ったら(OKでも断られても)その日の行動は終わり.
+    // やめたとき・誘えなかったとき(予約がある、誘える相手がいない)は何も使わない.
+    private async UniTask InviteGirl()
+    {
+        isActionRunning = true;
+        DateInviteResult result;
+        try
+        {
+            // 誘った日から予約日を決めるので、今の日付をゲームの状態にそろえておく.
+            gameCalendar.SaveDate(GameSession.Current);
+            result = await mailAppWindow.OpenForInvite(gameCalendar.IsHoliday);
+        }
+        finally
+        {
+            isActionRunning = false;
+        }
+        if (result == null) return;
+
+        CommonEventBefore();
+        trainingMenuText.text = $"{HeroineIds.DisplayName(result.Heroine)}をデートに誘う";
+        if (result.StressChange > 0f) playerParameter.IncreaseStress(result.StressChange);
+        else if (result.StressChange < 0f) playerParameter.DecreaseStress(-result.StressChange);
+        CommonEventAfter();
     }
     // --------------------------------------------
     // バイトをする.

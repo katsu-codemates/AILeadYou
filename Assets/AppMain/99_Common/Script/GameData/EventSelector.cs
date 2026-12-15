@@ -8,7 +8,8 @@ namespace AILeadYou.GameData
     /// イベント表とゲームの状態から、今起こすイベントを選ぶ.
     ///
     /// 1. 指定したタイミングのイベントのうち、確率以外の条件がすべてそろったものを集める
-    ///    (AfterSchool は土日祝には起きない. 「場所」を書いたイベントはその場所でだけ起きる)
+    ///    (AfterSchool は土日祝には起きない. 「場所」を書いたイベントはその場所でだけ、
+    ///    「相手」を書いた Date のイベントはそのヒロインとのデートでだけ起きる)
     /// 2. 優先度の大きい順(同じなら表の上の行から)に、確率でくじを引く
     /// 3. 最初に当たった1つを返す(なければ null)
     /// </summary>
@@ -67,6 +68,7 @@ namespace AILeadYou.GameData
             // 放課後は学校のある日だけ.
             if (ev.Timing == EventTiming.AfterSchool && context.IsHoliday) return false;
 
+            if (ev.Heroine.HasValue && ev.Heroine != context.Heroine) return false;
             if (ev.Places.Count > 0 && (context.Place == null || !ev.Places.Contains(context.Place.Value))) return false;
             if (ev.Dates != null && !ev.Dates.Contains(date)) return false;
             if (ev.Days != null && !ev.Days.Matches(date, context.IsHoliday, context.IsPublicHoliday)) return false;

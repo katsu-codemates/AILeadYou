@@ -37,6 +37,10 @@ namespace AILeadYou.GameData
         public string HandledEventDateString = "";
         /// <summary>その日の行動(放課後・外出のイベント)を終えた日付(なければ空文字). 育成画面に戻ったら次の日へ進む.</summary>
         public string DayDoneDateString = "";
+        /// <summary>予約しているデートの相手(HeroineId の名前. なければ空文字).</summary>
+        public string DateHeroine = "";
+        /// <summary>予約しているデートの日付(yyyy/MM/dd. なければ空文字).</summary>
+        public string DateReservedDateString = "";
 
         /// <summary>立っているフラグ.</summary>
         public List<string> Flags = new List<string>();

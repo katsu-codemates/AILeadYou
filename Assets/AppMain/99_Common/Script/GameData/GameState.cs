@@ -46,6 +46,30 @@ namespace AILeadYou.GameData
         public bool IsTodayDone => DayDoneDate.HasValue && DayDoneDate.Value.Date == currentDate;
 
         // ----------------------------------------------------------------
+        // デートの予約(1つだけ持てる)
+        // ----------------------------------------------------------------
+
+        /// <summary>予約しているデートの相手(なければ null).</summary>
+        public HeroineId? DateHeroine { get; private set; }
+
+        /// <summary>予約しているデートの日付(なければ null).</summary>
+        public DateTime? DateReservedDate { get; private set; }
+
+        public bool HasDateReservation => DateHeroine.HasValue && DateReservedDate.HasValue;
+
+        public void ReserveDate(HeroineId heroine, DateTime date)
+        {
+            DateHeroine = heroine;
+            DateReservedDate = date.Date;
+        }
+
+        public void ClearDateReservation()
+        {
+            DateHeroine = null;
+            DateReservedDate = null;
+        }
+
+        // ----------------------------------------------------------------
         // パラメータ
         // ----------------------------------------------------------------
 
@@ -195,6 +219,8 @@ namespace AILeadYou.GameData
                 CurrentDateString = FormatDate(currentDate),
                 HandledEventDateString = HandledEventDate.HasValue ? FormatDate(HandledEventDate.Value) : "",
                 DayDoneDateString = DayDoneDate.HasValue ? FormatDate(DayDoneDate.Value) : "",
+                DateHeroine = HasDateReservation ? DateHeroine.Value.ToString() : "",
+                DateReservedDateString = HasDateReservation ? FormatDate(DateReservedDate.Value) : "",
                 Flags = Flags.ToList(),
                 FinishedScenarios = finishedScenarios
                     .OrderBy(kv => kv.Key, StringComparer.Ordinal)
@@ -241,6 +267,14 @@ namespace AILeadYou.GameData
             {
                 if (TryParseDate(data.DayDoneDateString, out var done)) state.DayDoneDate = done;
                 else warnings?.Add($"行動済みの日付「{data.DayDoneDateString}」を読めないため、飛ばしました");
+            }
+
+            if (!string.IsNullOrEmpty(data.DateHeroine) || !string.IsNullOrEmpty(data.DateReservedDateString))
+            {
+                if (HeroineIds.TryParse(data.DateHeroine, out var heroine) && TryParseDate(data.DateReservedDateString, out var dateDay))
+                    state.ReserveDate(heroine, dateDay);
+                else
+                    warnings?.Add($"デートの予約「{data.DateHeroine} {data.DateReservedDateString}」を読めないため、取り消しました");
             }
 
             if (data.Flags != null)

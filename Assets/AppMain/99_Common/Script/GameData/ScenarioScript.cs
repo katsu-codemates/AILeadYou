@@ -71,25 +71,97 @@ namespace AILeadYou.GameData
         public readonly List<ScenarioNode> Else = new List<ScenarioNode>();
 
         /// <summary>すべての条件を満たすか.</summary>
-        public bool Matches(GameState state) => Conditions.All(c => c.Matches(state));
+        public bool Matches(GameState state) => ScenarioCondition.All(Conditions, state);
     }
 
-    /// <summary>Ifの条件1つ: フラグ / !フラグ / パラメータの比較.</summary>
+    /// <summary>
+    /// 条件1つ(シナリオの If、デートの会話の「条件」列):
+    /// フラグ / !フラグ / パラメータの比較 / 終了済みのシナリオID / !シナリオID.
+    /// </summary>
     public class ScenarioCondition
     {
-        /// <summary>フラグの条件ならフラグ名(パラメータの条件なら null).</summary>
+        /// <summary>フラグの条件ならフラグ名.</summary>
         public string Flag;
-        /// <summary>true なら「フラグが立っていない」.</summary>
+        /// <summary>終了済みシナリオの条件ならシナリオID.</summary>
+        public string FinishedScenario;
+        /// <summary>true なら「フラグが立っていない」「まだ終わっていない」.</summary>
         public bool Negated;
         public ParameterCondition Parameter;
 
         public bool Matches(GameState state)
         {
             if (Parameter != null) return Parameter.Matches(state);
+            if (FinishedScenario != null) return state.IsScenarioFinished(FinishedScenario) != Negated;
             return state.HasFlag(Flag) != Negated;
         }
 
-        public override string ToString() => Parameter != null ? Parameter.ToString() : (Negated ? "!" : "") + Flag;
+        public override string ToString() => Parameter != null ? Parameter.ToString() : (Negated ? "!" : "") + (FinishedScenario ?? Flag);
+
+        /// <summary>すべての条件を満たすか(空なら true).</summary>
+        public static bool All(IEnumerable<ScenarioCondition> conditions, GameState state) => conditions.All(c => c.Matches(state));
+
+        static readonly Regex ComparePattern = new Regex(@"^([A-Za-z][A-Za-z0-9]*)\s*(>=|<=|==|>|<)\s*(-?\d+(?:\.\d+)?)$");
+
+        /// <summary>
+        /// 「,」区切りの条件を読む. 書き間違いは error に理由を渡す.
+        /// 「名前_2桁の番号」の形はシナリオID(終了済みか)、それ以外はフラグ名として読む.
+        /// knownScenarioIds / flagList を渡すと、そこにあるかも確かめる.
+        /// </summary>
+        public static List<ScenarioCondition> ParseList(string text, Action<string> error,
+            ICollection<string> knownScenarioIds = null, FlagList flagList = null)
+        {
+            var list = new List<ScenarioCondition>();
+            foreach (var item in EventTable.SplitList(text))
+            {
+                var m = ComparePattern.Match(item);
+                if (m.Success)
+                {
+                    if (!ParameterIds.TryParse(m.Groups[1].Value, out var id))
+                    {
+                        error($"パラメータ「{m.Groups[1].Value}」はありません(使える名前: {ParameterIds.NameList})");
+                        continue;
+                    }
+                    list.Add(new ScenarioCondition
+                    {
+                        Parameter = new ParameterCondition
+                        {
+                            Parameter = id,
+                            Operator = m.Groups[2].Value,
+                            Value = float.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture),
+                        },
+                    });
+                    continue;
+                }
+
+                bool negated = item.StartsWith("!") || item.StartsWith("！");
+                string name = negated ? item.Substring(1).Trim() : item;
+
+                if (ScenarioId.IsValid(name))
+                {
+                    if (knownScenarioIds != null && !knownScenarioIds.Contains(name))
+                    {
+                        error($"シナリオ「{name}」がありません");
+                        continue;
+                    }
+                    list.Add(new ScenarioCondition { FinishedScenario = name, Negated = negated });
+                    continue;
+                }
+
+                var flagError = FlagName.GetError(name);
+                if (flagError != null)
+                {
+                    error(flagError);
+                    continue;
+                }
+                if (flagList != null && !flagList.Contains(name))
+                {
+                    error($"フラグ「{name}」はフラグ一覧(ゲームデータ.xlsx の「フラグ」シート)にありません");
+                    continue;
+                }
+                list.Add(new ScenarioCondition { Flag = name, Negated = negated });
+            }
+            return list;
+        }
     }
 
     /// <summary>パラメータの変化(Param): +5 / -3 / =10.</summary>
@@ -136,7 +208,6 @@ namespace AILeadYou.GameData
         public readonly List<ScenarioNode> Nodes = new List<ScenarioNode>();
 
         static readonly Regex ParamChangePattern = new Regex(@"^([A-Za-z][A-Za-z0-9]*)\s*([+\-=])\s*(\d+(?:\.\d+)?)$");
-        static readonly Regex ParamComparePattern = new Regex(@"^([A-Za-z][A-Za-z0-9]*)\s*(>=|<=|==|>|<)\s*(-?\d+(?:\.\d+)?)$");
 
         static readonly string[] Commands = { "Choice", "Option", "EndChoice", "If", "Else", "EndIf", "Flag", "Unflag", "Param", "Next", "End" };
 
@@ -463,34 +534,9 @@ namespace AILeadYou.GameData
 
             void ParseConditions(int rowNumber, string argument, List<ScenarioCondition> into)
             {
-                var items = EventTable.SplitList(argument).ToList();
-                if (items.Count == 0) Error(rowNumber, "If の命令の中身に条件を書いてください(例 Najimi_ContactExchanged, !Najimi_ContactExchanged, NajimiLovePoint>=30)");
-                foreach (var item in items)
-                {
-                    var m = ParamComparePattern.Match(item);
-                    if (m.Success)
-                    {
-                        if (!ParameterIds.TryParse(m.Groups[1].Value, out var id))
-                        {
-                            Error(rowNumber, $"If: パラメータ「{m.Groups[1].Value}」はありません(使える名前: {ParameterIds.NameList})");
-                            continue;
-                        }
-                        into.Add(new ScenarioCondition
-                        {
-                            Parameter = new ParameterCondition
-                            {
-                                Parameter = id,
-                                Operator = m.Groups[2].Value,
-                                Value = float.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture),
-                            },
-                        });
-                        continue;
-                    }
-
-                    bool negated = item.StartsWith("!") || item.StartsWith("！");
-                    string name = negated ? item.Substring(1).Trim() : item;
-                    if (CheckFlag(rowNumber, "If", name)) into.Add(new ScenarioCondition { Flag = name, Negated = negated });
-                }
+                if (EventTable.SplitList(argument).Any() == false)
+                    Error(rowNumber, "If の命令の中身に条件を書いてください(例 Najimi_ContactExchanged, !Najimi_ContactExchanged, NajimiLovePoint>=30, Main_01)");
+                into.AddRange(ScenarioCondition.ParseList(argument, e => Error(rowNumber, $"If: {e}"), knownScenarioIds, flagList));
             }
         }
     }

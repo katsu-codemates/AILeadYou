@@ -20,9 +20,16 @@ public static class GameSession
     /// <summary>イベント表のCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
     public const string EventTableResource = "GameData/Events";
 
+    /// <summary>デートの設定のCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
+    public const string DateSettingResource = "GameData/Dates";
+
+    /// <summary>デートの会話のCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
+    public const string DateTalkResource = "GameData/DateTalks";
+
     static GameState current;
     static FlagList flagList;
     static EventTable eventTable;
+    static DateTable dateTable;
 
     /// <summary>
     /// 再生開始時に読み直す(エディタで「ドメインのリロード」を切っていても前回の状態が残らないように).
@@ -33,6 +40,7 @@ public static class GameSession
         current = null;
         flagList = null;
         eventTable = null;
+        dateTable = null;
     }
 
     static string FolderPath => Path.Combine(Application.persistentDataPath, "savedata");
@@ -65,6 +73,16 @@ public static class GameSession
         {
             if (eventTable == null) eventTable = LoadEventTable();
             return eventTable;
+        }
+    }
+
+    /// <summary>デートの表(CSVがなければ空 = 誰も誘えない).</summary>
+    public static DateTable Dates
+    {
+        get
+        {
+            if (dateTable == null) dateTable = LoadDateTable();
+            return dateTable;
         }
     }
 
@@ -162,6 +180,21 @@ public static class GameSession
         var errors = new List<string>();
         var table = EventTable.Parse(CsvParser.Parse(asset.text), errors);
         foreach (var e in errors) Debug.LogError("イベント表: " + e);
+        return table;
+    }
+
+    static DateTable LoadDateTable()
+    {
+        var settings = Resources.Load<TextAsset>(DateSettingResource);
+        var talks = Resources.Load<TextAsset>(DateTalkResource);
+        if (settings == null || talks == null)
+        {
+            Debug.LogWarning($"デートの表 Resources/{DateSettingResource}.csv か Resources/{DateTalkResource}.csv がありません。デートには誘えません。");
+            return new DateTable();
+        }
+        var errors = new List<string>();
+        var table = DateTable.Parse(CsvParser.Parse(settings.text), CsvParser.Parse(talks.text), errors);
+        foreach (var e in errors) Debug.LogError("デートの表: " + e);
         return table;
     }
 }

@@ -92,8 +92,8 @@ namespace AILeadYou.Tests
         [Test]
         public void 知らない列とシナリオIDの列がないとエラー()
         {
-            Parse(new List<string[]> { new[] { "シナリオID", "タイミング", "相手" } }, out var errors);
-            StringAssert.Contains("相手", errors.Single());
+            Parse(new List<string[]> { new[] { "シナリオID", "タイミング", "天気" } }, out var errors);
+            StringAssert.Contains("天気", errors.Single());
 
             Parse(new List<string[]> { new[] { "タイミング" } }, out errors);
             StringAssert.Contains("シナリオID", errors.Single());
@@ -184,7 +184,7 @@ namespace AILeadYou.Tests
 
             var rows = table.ToRows();
             CollectionAssert.AreEqual(
-                new[] { "Main_01", "Day", "4/8", "Sat,Sun", "", "", "", "", "Kindness>=40", "15", "", "", "1", "10" }, rows[1]);
+                new[] { "Main_01", "Day", "", "4/8", "Sat,Sun", "", "", "", "", "Kindness>=40", "15", "", "", "1", "10" }, rows[1]);
 
             var again = EventTable.Parse(rows, errors);
             Assert.IsEmpty(errors);
@@ -419,7 +419,7 @@ namespace AILeadYou.Tests
             Assert.AreEqual("Outing_Najimi_01", Pick(t, EventTiming.Outing, Sat, true, place: PlaceId.Park));
             Assert.IsNull(Pick(t, EventTiming.Outing, Sat, true, place: PlaceId.Zoo));
             Assert.IsNull(Pick(t, EventTiming.Outing, Sat, true));
-            Assert.AreEqual("Amusement,Park", t.ToRows()[1][4]);
+            Assert.AreEqual("Amusement,Park", t.ToRows()[1][5]);
         }
 
         [Test]
@@ -447,7 +447,7 @@ namespace AILeadYou.Tests
             var t = Table(new[] { "Outing_Rei_01", "Outing", "PublicHoliday", "Museum", "" });
             Assert.AreEqual("Outing_Rei_01", Pick(t, EventTiming.Outing, ShowaDay, true, true, PlaceId.Museum));
             Assert.IsNull(Pick(t, EventTiming.Outing, Sat, true, false, PlaceId.Museum));
-            Assert.AreEqual("PublicHoliday", t.ToRows()[1][3]);
+            Assert.AreEqual("PublicHoliday", t.ToRows()[1][4]);
         }
 
         [Test]

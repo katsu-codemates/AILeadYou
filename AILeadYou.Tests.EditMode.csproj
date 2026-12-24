@@ -43,7 +43,7 @@
     <UnityVersion>6000.3.6f1</UnityVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Analyzer Include="C:\Users\katsu\.vscode\extensions\visualstudiotoolsforunity.vstuc-1.3.2\Analyzers\Microsoft.Unity.Analyzers.dll" />
+    <Analyzer Include="C:\Users\katsu\.vscode\extensions\visualstudiotoolsforunity.vstuc-1.3.3\Analyzers\Microsoft.Unity.Analyzers.dll" />
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.SourceGenerators.dll" />
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.Properties.SourceGenerator.dll" />
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.UIToolkit.SourceGenerator.dll" />
@@ -53,9 +53,11 @@
     <Compile Include="Assets\AppMain\Tests\EditMode\FlagTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvParserTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\XlsxReaderTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\DateTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\ScenarioIdTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\EventTableTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvWriterTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\ScenarioScriptTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\AppMain\Tests\EditMode\AILeadYou.Tests.EditMode.asmdef" />
@@ -1133,12 +1135,12 @@
       <HintPath>Library\ScriptAssemblies\UnityEditor.TestRunner.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEditor.UI">
-      <HintPath>Library\ScriptAssemblies\UnityEditor.UI.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="UnityEngine.UI">
       <HintPath>Library\ScriptAssemblies\UnityEngine.UI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.UI">
+      <HintPath>Library\ScriptAssemblies\UnityEditor.UI.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>

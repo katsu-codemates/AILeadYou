@@ -18,13 +18,18 @@ public class TalkButtonDialog : MonoBehaviour
     [SerializeField] TalkButton talkButtonPrefab = null;
     // レスポンス
     int response = -1;
+    // 選ばずにやめたか
+    bool cancelled = false;
     // ボタンリスト
     [SerializeField] List<TalkButton> talkButtons = new List<TalkButton>();
 
-    // ボタンの生成
-    public async UniTask<int> CreateTalkButtons(List<TalkNode> talkParams)
+    // ボタンの生成. 押されたボタンの番号を返す(Cancel でやめたら -1).
+    // closeWindow = false なら、選んだあともメール画面(talkWindowTransition)は閉じず、ボタンだけ消す.
+    public async UniTask<int> CreateTalkButtons(List<TalkNode> talkParams, bool closeWindow = true)
     {
         if (talkParams == null || talkParams.Count == 0) return -1;
+        response = -1;
+        cancelled = false;
 
         try
         {
@@ -46,10 +51,10 @@ public class TalkButtonDialog : MonoBehaviour
             await UniTask.WhenAll(tasks);
 
             // ここで何かしらのボタンが押されるまで待機.
-            await UniTask.WaitUntil(() => response != -1, PlayerLoopTiming.Update, this.GetCancellationTokenOnDestroy());
-            var res = response;
+            await UniTask.WaitUntil(() => response != -1 || cancelled, PlayerLoopTiming.Update, this.GetCancellationTokenOnDestroy());
+            var res = cancelled ? -1 : response;
             // 閉じる.
-            await Close();
+            await Close(closeWindow);
 
             return res;
         }
@@ -63,7 +68,7 @@ public class TalkButtonDialog : MonoBehaviour
     // ------------------------------------------------------------
     // ダイアログを閉じる.
     // ------------------------------------------------------------
-    public async UniTask Close()
+    public async UniTask Close(bool closeWindow = true)
     {
         // ボタンを閉じる.
         var tasks = new List<UniTask>();
@@ -72,7 +77,7 @@ public class TalkButtonDialog : MonoBehaviour
             tasks.Add( b.Close() );
         }
         // 背景を閉じる.
-        if( talkWindowTransition.gameObject.activeSelf == true )
+        if( closeWindow && talkWindowTransition.gameObject.activeSelf == true )
         {
             tasks.Add( talkWindowTransition.TransitionOutWait() );
         }
@@ -80,8 +85,16 @@ public class TalkButtonDialog : MonoBehaviour
         await UniTask.WhenAll( tasks );
         // 閉じたボタンは破棄されるので、リストからも外す(残すと次回のCloseで破棄済みのボタンに触れて例外になる).
         talkButtons.Clear();
-        talkWindowTransition.gameObject.SetActive( false );
+        if( closeWindow ) talkWindowTransition.gameObject.SetActive( false );
         response = -1;
+    }
+
+    // ------------------------------------------------------------
+    // 選ばずにやめる(CreateTalkButtons は -1 を返す).
+    // ------------------------------------------------------------
+    public void Cancel()
+    {
+        cancelled = true;
     }
 
     // ------------------------------------------------------------

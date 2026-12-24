@@ -23,6 +23,8 @@ using UnityEngine;
 ///   「イベント」シート → Assets/AppMain/Resources/GameData/Events.csv (イベント表)
 ///   「デート」シート → Assets/AppMain/Resources/GameData/Dates.csv (ヒロインごとの解禁フラグと成功率など)
 ///   「デートの会話」シート → Assets/AppMain/Resources/GameData/DateTalks.csv (誘い文・返事)
+///   「話題」シート → Assets/AppMain/Resources/GameData/Topics.csv (話題提供で呼ぶシナリオ)
+///   シナリオの TopicChoice ごとに、4つの話題それぞれで呼べる行(相手が同じか空)がなければエラーにする.
 ///   イベント表やデートの表に書いたシナリオID・フラグ名・パラメータ名がなければエラーにする.
 ///
 /// どちらも、シート名が # で始まるシートは書き出さない(メモ・下書き用).
@@ -48,6 +50,9 @@ public static class ScenarioExporter
     /// <summary>ゲームデータ.xlsx のデートの会話のシート名.</summary>
     public const string DateTalkSheet = "デートの会話";
 
+    /// <summary>ゲームデータ.xlsx の話題提供のシート名.</summary>
+    public const string TopicSheet = "話題";
+
     /// <summary>シナリオCSVの書き出し先.</summary>
     public const string OutputFolder = "Assets/AppMain/Resources/" + ScenarioLoader.ResourcesFolder;
 
@@ -62,6 +67,9 @@ public static class ScenarioExporter
 
     /// <summary>デートの会話CSVの書き出し先.</summary>
     public const string DateTalkOutput = "Assets/AppMain/Resources/" + GameSession.DateTalkResource + ".csv";
+
+    /// <summary>話題シートCSVの書き出し先.</summary>
+    public const string TopicOutput = "Assets/AppMain/Resources/" + GameSession.TopicResource + ".csv";
 
     static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
@@ -81,6 +89,7 @@ public static class ScenarioExporter
                       (result.FlagCount >= 0 ? $"、フラグ{result.FlagCount}個" : "") +
                       (result.EventCount >= 0 ? $"、イベント{result.EventCount}件" : "") +
                       (result.DateTalkCount >= 0 ? $"、デートの会話{result.DateTalkCount}件" : "") +
+                      (result.TopicCount >= 0 ? $"、話題のシナリオ{result.TopicCount}件" : "") +
                       "を書き出しました" +
                       (result.Deleted.Count > 0 ? $"、シナリオ{result.Deleted.Count}件を削除しました" : "") +
                       (result.Skipped.Count > 0 ? $"(# で始まる {result.Skipped.Count}シートは対象外)" : "");
@@ -102,6 +111,8 @@ public static class ScenarioExporter
         public int EventCount = -1;
         /// <summary>書き出したデートの会話の数(ゲームデータ.xlsx がなければ -1).</summary>
         public int DateTalkCount = -1;
+        /// <summary>書き出した話題シートの行の数(ゲームデータ.xlsx がなければ -1).</summary>
+        public int TopicCount = -1;
     }
 
     public static ExportResult Export()
@@ -136,7 +147,7 @@ public static class ScenarioExporter
         // まず全部読んで確かめてから書き出す.
         var scenarios = ReadScenarios(scenarioWorkbooks, result);
         var gameData = gameDataPath != null ? ReadGameData(gameDataPath, scenarios.Keys, result) : default;
-        CheckScenarioCommands(scenarios, gameData.flags, result);
+        CheckScenarioCommands(scenarios, gameData.flags, gameData.topics, result);
 
         if (result.Errors.Count > 0) return result;
 
@@ -156,6 +167,11 @@ public static class ScenarioExporter
             WriteIfChanged(Path.Combine(projectRoot, DateSettingOutput), CsvWriter.Write(gameData.dates.SettingsToRows()));
             WriteIfChanged(Path.Combine(projectRoot, DateTalkOutput), CsvWriter.Write(gameData.dates.TalksToRows()));
             result.DateTalkCount = gameData.dates.Talks.Count;
+        }
+        if (gameData.topics != null)
+        {
+            WriteIfChanged(Path.Combine(projectRoot, TopicOutput), CsvWriter.Write(gameData.topics.ToRows()));
+            result.TopicCount = gameData.topics.Events.Count;
         }
 
         AssetDatabase.Refresh();
@@ -207,15 +223,24 @@ public static class ScenarioExporter
     /// <summary>
     /// シナリオの命令を確かめる. フラグ一覧(ゲームデータ.xlsx)がなければフラグ名の確認はしない.
     /// </summary>
-    static void CheckScenarioCommands(Dictionary<string, (string workbook, List<string[]> rows)> scenarios, FlagList flags, ExportResult result)
+    static void CheckScenarioCommands(Dictionary<string, (string workbook, List<string[]> rows)> scenarios, FlagList flags,
+                                      EventTable topics, ExportResult result)
     {
         // シナリオIDは大文字小文字まで一致したものだけを「ある」とみなす(Resources.Loadの結果が環境で変わらないように).
         var knownIds = new HashSet<string>(scenarios.Keys, StringComparer.Ordinal);
         foreach (var kv in scenarios.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
             var errors = new List<string>();
-            ScenarioScript.Parse(kv.Value.rows, errors, knownIds, flags);
+            var script = ScenarioScript.Parse(kv.Value.rows, errors, knownIds, flags);
             foreach (var e in errors) result.Errors.Add($"{kv.Value.workbook}「{kv.Key}」シート {e}");
+
+            // 話題提供: 4つの話題それぞれに呼べるシナリオがあるか(ゲームデータ.xlsx の「話題」シート).
+            if (errors.Count == 0 && topics != null)
+            {
+                var coverage = new List<string>();
+                TopicSelector.CheckCoverage(kv.Key, script, topics, coverage);
+                foreach (var e in coverage) result.Errors.Add($"{kv.Value.workbook}「{kv.Key}」シート {e.Substring(kv.Key.Length + 1)}");
+            }
         }
     }
 
@@ -251,12 +276,12 @@ public static class ScenarioExporter
     // ゲームデータ.xlsx
     // ------------------------------------------------------------------
 
-    static (FlagList flags, EventTable events, DateTable dates) ReadGameData(string path, ICollection<string> scenarioIds, ExportResult result)
+    static (FlagList flags, EventTable events, DateTable dates, EventTable topics) ReadGameData(string path, ICollection<string> scenarioIds, ExportResult result)
     {
         var sheets = ReadWorkbook(path, result);
         if (sheets == null) return default;
 
-        XlsxReader.Sheet flagSheet = null, eventSheet = null, dateSheet = null, dateTalkSheet = null;
+        XlsxReader.Sheet flagSheet = null, eventSheet = null, dateSheet = null, dateTalkSheet = null, topicSheet = null;
         foreach (var sheet in sheets)
         {
             if (ScenarioId.IsIgnoredSheet(sheet.Name))
@@ -268,15 +293,17 @@ public static class ScenarioExporter
             else if (sheet.Name == EventSheet) eventSheet = sheet;
             else if (sheet.Name == DateSheet) dateSheet = sheet;
             else if (sheet.Name == DateTalkSheet) dateTalkSheet = sheet;
+            else if (sheet.Name == TopicSheet) topicSheet = sheet;
             else result.Errors.Add($"{GameDataWorkbook} の「{sheet.Name}」シートは使い道が決まっていません" +
-                                   $"(使えるシート: {FlagSheet}, {EventSheet}, {DateSheet}, {DateTalkSheet}。メモなら名前を # で始めてください)");
+                                   $"(使えるシート: {FlagSheet}, {EventSheet}, {DateSheet}, {DateTalkSheet}, {TopicSheet}。メモなら名前を # で始めてください)");
         }
 
         if (flagSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{FlagSheet}」シートがありません");
         if (eventSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{EventSheet}」シートがありません");
         if (dateSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{DateSheet}」シートがありません");
         if (dateTalkSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{DateTalkSheet}」シートがありません");
-        if (flagSheet == null || eventSheet == null || dateSheet == null || dateTalkSheet == null) return default;
+        if (topicSheet == null) result.Errors.Add($"{GameDataWorkbook} に「{TopicSheet}」シートがありません");
+        if (flagSheet == null || eventSheet == null || dateSheet == null || dateTalkSheet == null || topicSheet == null) return default;
 
         // イベント表のフラグ名はフラグ一覧で確かめるので、フラグ一覧を先に読む.
         var errors = new List<string>();
@@ -300,7 +327,11 @@ public static class ScenarioExporter
                 result.Errors.Add($"{GameDataWorkbook}「{EventSheet}」シート: {s.Heroine} とのデートのイベント(タイミング Date, 相手 {s.Heroine})が1行もありません");
         }
 
-        return (flags, events, dates);
+        errors.Clear();
+        var topics = EventTable.ParseTopics(topicSheet.Rows, errors, knownIds, flags);
+        foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}「{TopicSheet}」シート {e}");
+
+        return (flags, events, dates, topics);
     }
 
     // ------------------------------------------------------------------

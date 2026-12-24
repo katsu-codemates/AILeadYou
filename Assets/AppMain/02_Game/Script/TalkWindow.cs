@@ -179,6 +179,41 @@ public class TalkWindow : MonoBehaviour
     }
 
     // -----------------------------------------------------------------
+    // 話題提供のくじ. 話題のボタン(確率つき)を出し、光が回って chosen に止まる.
+    // 止まったあと、どれかのボタンを押すと閉じる.
+    // -----------------------------------------------------------------
+    public async UniTask ShowTopicRoulette(StoryData question, string[] labels, int chosen, float wordInterval = 0.1f)
+    {
+        try
+        {
+            if (question != null)
+            {
+                await ApplyPlaceAndBGM(question);
+                if (string.IsNullOrEmpty(question.Talk) == false)
+                {
+                    await TypeTalk(question, wordInterval);
+                }
+                else
+                {
+                    await SetCharacter(question);
+                }
+            }
+
+            goToNextPage = false;
+            currentPageCompleted = false;
+            isSkip = false;
+            nextArrow.gameObject.SetActive(false);
+
+            await selectButtonDialog.ShowRoulette(true, labels, chosen);
+        }
+        catch (System.OperationCanceledException)
+        {
+            Debug.Log("ShowTopicRoulette キャンセル。");
+            throw;
+        }
+    }
+
+    // -----------------------------------------------------------------
     // 背景とBGMを切り替える(書いてあるときだけ).
     // -----------------------------------------------------------------
     async UniTask ApplyPlaceAndBGM(StoryData talk)

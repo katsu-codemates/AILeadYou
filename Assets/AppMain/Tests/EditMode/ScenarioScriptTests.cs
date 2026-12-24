@@ -162,7 +162,12 @@ namespace AILeadYou.Tests
         [Test]
         public void 選択肢の種類を読む()
         {
-            var script = ParseOk(C("Choice", "TopicChoice"), O("a"), C("EndChoice"),
+            var script = ParseOk(C("Choice", "TopicChoice"),
+                                 new[] { "", "", "a", "", "", "", "", "", "", "Option", "Entertainment" },
+                                 new[] { "", "", "b", "", "", "", "", "", "", "Option", "Incident" },
+                                 new[] { "", "", "c", "", "", "", "", "", "", "Option", "Politics" },
+                                 new[] { "", "", "d", "", "", "", "", "", "", "Option", "Technology" },
+                                 C("EndChoice"),
                                  C("Choice", "PersonalChoice"), O("b"), C("EndChoice"),
                                  C("Choice"), O("c"), C("EndChoice"));
             var kinds = script.Nodes.Cast<ChoiceNode>().Select(c => c.Kind);

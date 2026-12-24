@@ -26,10 +26,14 @@ public static class GameSession
     /// <summary>デートの会話のCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
     public const string DateTalkResource = "GameData/DateTalks";
 
+    /// <summary>話題シートのCSV(Resources以下). 「AILeadYou > ExcelをCSVに書き出す」で作る.</summary>
+    public const string TopicResource = "GameData/Topics";
+
     static GameState current;
     static FlagList flagList;
     static EventTable eventTable;
     static DateTable dateTable;
+    static EventTable topicTable;
 
     /// <summary>
     /// 再生開始時に読み直す(エディタで「ドメインのリロード」を切っていても前回の状態が残らないように).
@@ -41,6 +45,7 @@ public static class GameSession
         flagList = null;
         eventTable = null;
         dateTable = null;
+        topicTable = null;
     }
 
     static string FolderPath => Path.Combine(Application.persistentDataPath, "savedata");
@@ -83,6 +88,16 @@ public static class GameSession
         {
             if (dateTable == null) dateTable = LoadDateTable();
             return dateTable;
+        }
+    }
+
+    /// <summary>話題提供で呼ぶシナリオの表(CSVがなければ空 = 話題のシナリオは流れない).</summary>
+    public static EventTable Topics
+    {
+        get
+        {
+            if (topicTable == null) topicTable = LoadTopicTable();
+            return topicTable;
         }
     }
 
@@ -195,6 +210,20 @@ public static class GameSession
         var errors = new List<string>();
         var table = DateTable.Parse(CsvParser.Parse(settings.text), CsvParser.Parse(talks.text), errors);
         foreach (var e in errors) Debug.LogError("デートの表: " + e);
+        return table;
+    }
+
+    static EventTable LoadTopicTable()
+    {
+        var asset = Resources.Load<TextAsset>(TopicResource);
+        if (asset == null)
+        {
+            Debug.LogWarning($"話題の表 Resources/{TopicResource}.csv がありません。話題提供でシナリオは流れません。");
+            return EventTable.ParseTopics(new List<string[]> { new[] { EventTable.ColScenarioId, EventTable.ColTopic } }, null);
+        }
+        var errors = new List<string>();
+        var table = EventTable.ParseTopics(CsvParser.Parse(asset.text), errors);
+        foreach (var e in errors) Debug.LogError("話題の表: " + e);
         return table;
     }
 }

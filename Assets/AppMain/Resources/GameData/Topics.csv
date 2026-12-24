@@ -1,0 +1,6 @@
+シナリオID,話題,相手,日付,曜日,必要な終了済み,必要なフラグ,立っていてはいけないフラグ,パラメータ条件,確率,グループ,間隔,回数,優先度,終わったら
+Test_08,Entertainment,Najimi,,,,,,,,,,,,
+Test_09,Entertainment,Najimi,,,,,,,,,,,,
+Test_10,Incident,Najimi,,,,,,,,,,,,End
+Test_11,Politics,Najimi,,,,,,,,,,,,
+Test_12,Technology,,,,,,,,,,,,,

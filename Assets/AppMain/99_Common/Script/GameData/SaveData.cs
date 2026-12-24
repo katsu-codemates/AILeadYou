@@ -44,6 +44,8 @@ namespace AILeadYou.GameData
 
         /// <summary>立っているフラグ.</summary>
         public List<string> Flags = new List<string>();
+        /// <summary>話題提供で最後に呼んだシナリオ(「相手|話題=シナリオID」. 相手がなければ空).</summary>
+        public List<string> LastTopicScenarios = new List<string>();
         /// <summary>終わったシナリオの記録.</summary>
         public List<ScenarioRecord> FinishedScenarios = new List<ScenarioRecord>();
     }

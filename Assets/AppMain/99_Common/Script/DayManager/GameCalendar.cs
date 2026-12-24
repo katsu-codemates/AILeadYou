@@ -386,6 +386,12 @@ public class GameCalendar : MonoBehaviour
         return true;
     }
 
+    /// <summary>その日が土日祝か(シーンにカレンダーがないとき用. 02_Game の話題提供など).</summary>
+    public static bool IsHolidayDate(DateTime date) => IsOperableDay(date);
+
+    /// <summary>その日が祝日(振替休日を含む)か.</summary>
+    public static bool IsPublicHolidayDate(DateTime date) => IsJapaneseHoliday(date);
+
     /// <summary>その日が土日祝か(デートの予約日を決めるのに使う).</summary>
     public bool IsHoliday(DateTime date) => IsOperableDay(date);
 
@@ -478,7 +484,7 @@ public class GameCalendar : MonoBehaviour
     /// </summary>
     /// <param name="date">チェックする日付</param>
     /// <returns>操作可能であればtrue</returns>
-    private bool IsOperableDay(DateTime date)
+    private static bool IsOperableDay(DateTime date)
     {
         // 土日は操作可能
         if (date.DayOfWeek == DayOfWeek.Saturday || date.DayOfWeek == DayOfWeek.Sunday)
@@ -507,7 +513,7 @@ public class GameCalendar : MonoBehaviour
     /// </summary>
     /// <param name="date">チェックする日付</param>
     /// <returns>祝日であればtrue</returns>
-    private bool IsJapaneseHoliday(DateTime date)
+    private static bool IsJapaneseHoliday(DateTime date)
     {
         int month = date.Month;
         int day = date.Day;
@@ -548,7 +554,7 @@ public class GameCalendar : MonoBehaviour
     /// <param name="date">チェックする日付</param>
     /// <param name="targetDayOfWeek">対象の曜日</param>
     /// <returns>何番目か(該当しない場合は0)</returns>
-    private int GetNthWeekday(DateTime date, DayOfWeek targetDayOfWeek)
+    private static int GetNthWeekday(DateTime date, DayOfWeek targetDayOfWeek)
     {
         if (date.DayOfWeek != targetDayOfWeek)
         {
@@ -574,7 +580,7 @@ public class GameCalendar : MonoBehaviour
     /// </summary>
     /// <param name="date">チェックする日付</param>
     /// <returns>振替休日であればtrue</returns>
-    private bool IsSubstituteHoliday(DateTime date)
+    private static bool IsSubstituteHoliday(DateTime date)
     {
         // 前日を取得
         DateTime previousDay = date.AddDays(-1);

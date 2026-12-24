@@ -194,6 +194,26 @@ namespace AILeadYou.GameData
         }
 
         // ----------------------------------------------------------------
+        // 話題提供で最後に呼んだシナリオ(相手と話題ごと. 同じ話が続かないようにする)
+        // ----------------------------------------------------------------
+
+        readonly Dictionary<string, string> lastTopicScenarios = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        static string TopicKey(HeroineId? heroine, ParameterId topic) => $"{(heroine.HasValue ? heroine.Value.ToString() : "")}|{topic}";
+
+        /// <summary>その相手・話題で最後に呼んだシナリオ(なければ null).</summary>
+        public string GetLastTopicScenario(HeroineId? heroine, ParameterId topic)
+        {
+            return lastTopicScenarios.TryGetValue(TopicKey(heroine, topic), out var id) ? id : null;
+        }
+
+        public void SetLastTopicScenario(HeroineId? heroine, ParameterId topic, string scenarioId)
+        {
+            if (string.IsNullOrEmpty(scenarioId)) return;
+            lastTopicScenarios[TopicKey(heroine, topic)] = scenarioId;
+        }
+
+        // ----------------------------------------------------------------
         // セーブデータとの変換
         // ----------------------------------------------------------------
 
@@ -222,6 +242,10 @@ namespace AILeadYou.GameData
                 DateHeroine = HasDateReservation ? DateHeroine.Value.ToString() : "",
                 DateReservedDateString = HasDateReservation ? FormatDate(DateReservedDate.Value) : "",
                 Flags = Flags.ToList(),
+                LastTopicScenarios = lastTopicScenarios
+                    .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .Select(kv => kv.Key + "=" + kv.Value)
+                    .ToList(),
                 FinishedScenarios = finishedScenarios
                     .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                     .Select(kv => new ScenarioRecord { Id = kv.Key, Count = kv.Value.Count, LastDate = FormatDate(kv.Value.LastDate) })
@@ -282,6 +306,16 @@ namespace AILeadYou.GameData
                 foreach (var flag in data.Flags)
                 {
                     if (!state.SetFlag(flag)) warnings?.Add($"フラグ「{flag}」は名前が決まりに合わないため、飛ばしました");
+                }
+            }
+
+            if (data.LastTopicScenarios != null)
+            {
+                foreach (var entry in data.LastTopicScenarios)
+                {
+                    int eq = entry?.IndexOf('=') ?? -1;
+                    if (eq <= 0 || eq == entry.Length - 1) continue;
+                    state.lastTopicScenarios[entry.Substring(0, eq)] = entry.Substring(eq + 1);
                 }
             }
 

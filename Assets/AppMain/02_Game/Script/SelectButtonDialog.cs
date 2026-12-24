@@ -73,6 +73,69 @@ public class SelectButtonDialog : MonoBehaviour
     }
 
     // ------------------------------------------------------------
+    // くじの演出(話題提供). ボタンを出し、光らせるボタンを順に回して、だんだん遅くして chosen で止める.
+    // 止まるまではボタンを押しても何も起きない. 止まったあと、どれかのボタンを押すと閉じる.
+    // ------------------------------------------------------------
+    [Header("くじの演出")]
+    [SerializeField] float rouletteFirstInterval = 0.05f;
+    [SerializeField] float rouletteSlowdown = 1.12f;
+    [SerializeField] int rouletteLaps = 3;
+
+    public async UniTask ShowRoulette( bool bgOpen, string[] labels, int chosen )
+    {
+        if( labels == null || labels.Length == 0 ) return;
+        chosen = Mathf.Clamp( chosen, 0, labels.Length - 1 );
+        var token = this.GetCancellationTokenOnDestroy();
+
+        try
+        {
+            var tasks = new List<UniTask>();
+            if (bgOpen == true)
+            {
+                bgTransition.gameObject.SetActive(true);
+                tasks.Add(bgTransition.TransitionInWait());
+            }
+            else
+            {
+                bgTransition.gameObject.SetActive(false);
+            }
+
+            int index = 0;
+            foreach (var label in labels)
+            {
+                var button = Instantiate(buttonPrefab, buttonParent);
+                buttons.Add(button);
+                tasks.Add(button.OnCreated(label, index, OnAnyButtonClicked));
+                index++;
+            }
+            Canvas.ForceUpdateCanvases();
+            await UniTask.WhenAll(tasks);
+
+            // 光を回す.
+            int steps = labels.Length * rouletteLaps + chosen;
+            float interval = rouletteFirstInterval;
+            for (int i = 0; i <= steps; i++)
+            {
+                int lit = i % labels.Length;
+                for (int b = 0; b < buttons.Count; b++) buttons[b].SetHighlight(b == lit);
+                await UniTask.Delay(System.TimeSpan.FromSeconds(interval), cancellationToken: token);
+                interval *= rouletteSlowdown;
+            }
+            for (int b = 0; b < buttons.Count; b++) buttons[b].SetHighlight(b == chosen);
+
+            // 止まったあとのクリックを待つ(回っている間に押した分は数えない).
+            response = -1;
+            await UniTask.WaitUntil(() => response != -1, PlayerLoopTiming.Update, token);
+            await Close();
+        }
+        catch( System.OperationCanceledException )
+        {
+            Debug.Log( "ShowRoulette キャンセル。" );
+            throw;
+        }
+    }
+
+    // ------------------------------------------------------------
     // ダイアログを閉じる.
     // ------------------------------------------------------------
     public async UniTask Close()

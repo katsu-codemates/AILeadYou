@@ -32,8 +32,14 @@ namespace AILeadYou.GameData
         public DayCondition Days;
         /// <summary>起きてよい外出先(Outing だけ). 空ならどこでも.</summary>
         public List<PlaceId> Places = new List<PlaceId>();
-        /// <summary>デートの相手(Date の行だけ. Date の行では必ず入る).</summary>
+        /// <summary>
+        /// デートの相手(Date の行では必ず入る). 「話題」シートでは話題提供の相手(空なら誰とでも).
+        /// </summary>
         public HeroineId? Heroine;
+        /// <summary>話題(「話題」シートの行だけ. Entertainment / Incident / Politics / Technology).</summary>
+        public ParameterId? Topic;
+        /// <summary>「話題」シートの「終わったら」が End: 呼んだシナリオが終わったら、元のシナリオに戻らずに終える.</summary>
+        public bool EndsAfter;
 
         public List<string> RequiredScenarios = new List<string>();
         public List<string> RequiredFlags = new List<string>();

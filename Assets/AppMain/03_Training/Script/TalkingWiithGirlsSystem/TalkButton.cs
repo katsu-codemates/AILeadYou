@@ -32,6 +32,17 @@ public class TalkButton : MonoBehaviour
         talkButtonIndex = index;
         // iconImage = "";
         OnClicked.AddListener( onClick );
+        // prefab の Button に呼び出し先が設定されていないので、ここでつなぐ.
+        var button = GetComponent<UnityEngine.UI.Button>();
+        if( button != null )
+        {
+            button.onClick.RemoveListener( OnButtonClicked );
+            button.onClick.AddListener( OnButtonClicked );
+        }
+        else
+        {
+            Debug.LogWarning( "TalkButton に Button がないため、押しても反応しません" );
+        }
 
         await transition.TransitionInWait();
     }

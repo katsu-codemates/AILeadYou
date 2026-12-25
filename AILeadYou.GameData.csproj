@@ -61,6 +61,7 @@
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\ParameterId.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\GameEvent.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\PlaceId.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\GameData\TopicSelector.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\DateTable.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\DatePlanner.cs" />
   </ItemGroup>

@@ -58,6 +58,7 @@
     <Compile Include="Assets\AppMain\Tests\EditMode\EventTableTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvWriterTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\ScenarioScriptTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\TopicTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\AppMain\Tests\EditMode\AILeadYou.Tests.EditMode.asmdef" />
@@ -1135,12 +1136,12 @@
       <HintPath>Library\ScriptAssemblies\UnityEditor.TestRunner.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEngine.UI">
-      <HintPath>Library\ScriptAssemblies\UnityEngine.UI.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="UnityEditor.UI">
       <HintPath>Library\ScriptAssemblies\UnityEditor.UI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>Library\ScriptAssemblies\UnityEngine.UI.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>

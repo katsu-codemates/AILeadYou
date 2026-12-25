@@ -1,4 +1,10 @@
 場所,キャラ,内容,左,中央,右,演出,効果音,BGM,命令,命令の中身
 自室＿夜,2,なじみとのデート(Date)のテストです,,,2|Smile,,,,,
-,1,今日は楽しかったね！,,1|Smile,,,,,Param,NajimiLovePoint+10
+,1,ねえ、なんか面白い話ない？,,1|Smile,,,,,Choice,"TopicChoice,Najimi"
+,,芸能の話,,,,,,,Option,Entertainment
+,,事件の話,,,,,,,Option,Incident
+,,政治の話,,,,,,,Option,Politics
+,,テクノロジーの話,,,,,,,Option,Technology
+,,,,,,,,,EndChoice,
+,1,今日は楽しかったね！,,,,,,,Param,NajimiLovePoint+10
 ,2,終わると次の日へ進みます,,,,,,,,

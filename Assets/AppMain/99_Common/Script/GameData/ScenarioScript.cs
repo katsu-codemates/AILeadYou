@@ -12,7 +12,10 @@ namespace AILeadYou.GameData
     {
         /// <summary>プレイヤーが自由に選ぶ.</summary>
         PickableChoice,
-        /// <summary>話題パラメータを参照する(選ばれ方はこれから作る. 今は PickableChoice と同じ).</summary>
+        /// <summary>
+        /// 話題提供. 話題パラメータを確率にして、4つの話題(Option の中身)から自動で1つ選び、
+        /// 「話題」シートからその話題のシナリオを呼ぶ. 中身に相手を書ける(例 TopicChoice,Najimi).
+        /// </summary>
         TopicChoice,
         /// <summary>人間パラメータを参照する(選ばれ方はこれから作る. 今は PickableChoice と同じ).</summary>
         PersonalChoice,
@@ -49,6 +52,8 @@ namespace AILeadYou.GameData
     public class ChoiceNode : ScenarioNode
     {
         public ChoiceKind Kind;
+        /// <summary>話題提供の相手(TopicChoice の中身の2つ目. なければ null で、「話題」シートの相手が空の行だけを使う).</summary>
+        public HeroineId? Heroine;
         /// <summary>問いかけのセリフ(Choiceの行). 何も書いていなければ HasLine が false.</summary>
         public LineNode Question;
         public readonly List<ChoiceOption> Options = new List<ChoiceOption>();
@@ -60,6 +65,8 @@ namespace AILeadYou.GameData
         public int Row;
         /// <summary>ボタンに出す文字.</summary>
         public string Text;
+        /// <summary>話題(TopicChoice のときだけ. Entertainment / Incident / Politics / Technology).</summary>
+        public ParameterId? Topic;
         public readonly List<ScenarioNode> Body = new List<ScenarioNode>();
     }
 
@@ -211,6 +218,9 @@ namespace AILeadYou.GameData
 
         static readonly string[] Commands = { "Choice", "Option", "EndChoice", "If", "Else", "EndIf", "Flag", "Unflag", "Param", "Next", "End" };
 
+        /// <summary>話題提供で使える話題の名前(エラー表示用).</summary>
+        public static string TopicNames => string.Join(", ", ParameterIds.All.Where(ParameterIds.IsTopic));
+
         /// <summary>使える命令の一覧(エラー表示用).</summary>
         public static string CommandList => string.Join(", ", Commands);
 
@@ -339,7 +349,8 @@ namespace AILeadYou.GameData
 
                     case "Choice":
                     {
-                        var choice = new ChoiceNode { Row = rowNumber, Kind = ParseChoiceKind(rowNumber, argument) };
+                        var choice = new ChoiceNode { Row = rowNumber };
+                        ParseChoiceArgument(rowNumber, argument, choice);
                         choice.Question = new LineNode { Row = rowNumber, Cells = cells, HasLine = hasLine };
                         Target(root).Add(choice);
                         blocks.Push(new Block { Row = rowNumber, Choice = choice, Target = null });
@@ -356,9 +367,18 @@ namespace AILeadYou.GameData
                         string text = cells[ColTalk].Trim();
                         if (text.Length == 0) Error(rowNumber, "Option の内容(ボタンに出す文字)が空です");
                         if (OnlyTalk(cells) == false) Error(rowNumber, "Option の行には内容(ボタンに出す文字)だけを書いてください");
-                        if (argument.Length > 0) Error(rowNumber, $"Option の命令の中身「{argument}」は今は書けません(別のシナリオへ移るときは中身の行に Next を書いてください)");
-                        var option = new ChoiceOption { Row = rowNumber, Text = cells[ColTalk] };
                         var block = blocks.Peek();
+                        var option = new ChoiceOption { Row = rowNumber, Text = cells[ColTalk] };
+                        if (block.Choice.Kind == ChoiceKind.TopicChoice)
+                        {
+                            if (argument.Length == 0) Error(rowNumber, $"TopicChoice の Option の命令の中身に話題を書いてください(使える話題: {TopicNames})");
+                            else if (ParameterIds.TryParse(argument, out var topic) && ParameterIds.IsTopic(topic)) option.Topic = topic;
+                            else Error(rowNumber, $"話題「{argument}」はありません(使える話題: {TopicNames})");
+                        }
+                        else if (argument.Length > 0)
+                        {
+                            Error(rowNumber, $"Option の命令の中身「{argument}」は今は書けません(別のシナリオへ移るときは中身の行に Next を書いてください)");
+                        }
                         block.Choice.Options.Add(option);
                         block.Target = option.Body;
                         return;
@@ -374,6 +394,7 @@ namespace AILeadYou.GameData
                         }
                         var block = blocks.Pop();
                         if (block.Choice.Options.Count == 0) Error(block.Row, "Choice に Option が1つもありません");
+                        if (block.Choice.Kind == ChoiceKind.TopicChoice) CheckTopicChoice(block.Choice);
                         return;
                     }
 
@@ -469,15 +490,47 @@ namespace AILeadYou.GameData
                 return true;
             }
 
-            ChoiceKind ParseChoiceKind(int rowNumber, string argument)
+            // Choice の中身: 種類(空なら PickableChoice)。TopicChoice だけ、2つ目に相手を書ける.
+            void ParseChoiceArgument(int rowNumber, string argument, ChoiceNode choice)
             {
-                if (argument.Length == 0) return ChoiceKind.PickableChoice;
+                var parts = EventTable.SplitList(argument).ToList();
+                choice.Kind = ChoiceKind.PickableChoice;
+                if (parts.Count == 0) return;
+
+                bool found = false;
                 foreach (ChoiceKind kind in Enum.GetValues(typeof(ChoiceKind)))
                 {
-                    if (string.Equals(kind.ToString(), argument, StringComparison.Ordinal)) return kind;
+                    if (string.Equals(kind.ToString(), parts[0], StringComparison.Ordinal))
+                    {
+                        choice.Kind = kind;
+                        found = true;
+                    }
                 }
-                Error(rowNumber, $"選択肢の種類「{argument}」はありません(使える種類: {string.Join(", ", Enum.GetNames(typeof(ChoiceKind)))})");
-                return ChoiceKind.PickableChoice;
+                if (!found) Error(rowNumber, $"選択肢の種類「{parts[0]}」はありません(使える種類: {string.Join(", ", Enum.GetNames(typeof(ChoiceKind)))})");
+
+                if (parts.Count >= 2)
+                {
+                    if (choice.Kind != ChoiceKind.TopicChoice) Error(rowNumber, $"{choice.Kind} の中身には種類だけを書いてください");
+                    else if (HeroineIds.TryParse(parts[1], out var heroine)) choice.Heroine = heroine;
+                    else Error(rowNumber, $"相手「{parts[1]}」はいません(使える名前: {HeroineIds.NameList})");
+                }
+                if (parts.Count >= 3) Error(rowNumber, "Choice の中身は「種類」か「TopicChoice,相手」の形で書いてください");
+            }
+
+            // 話題提供は、4つの話題を1つずつそろえる. 中身の行は書けない(話題のシナリオは「話題」シートで呼ぶ).
+            void CheckTopicChoice(ChoiceNode choice)
+            {
+                foreach (var option in choice.Options)
+                {
+                    if (option.Body.Count > 0)
+                        Error(option.Row, "TopicChoice の Option の下には行を書けません(話題で流すシナリオは ゲームデータ.xlsx の「話題」シートに書きます)");
+                }
+                var topics = choice.Options.Where(o => o.Topic.HasValue).Select(o => o.Topic.Value).ToList();
+                foreach (var dup in topics.GroupBy(t => t).Where(g => g.Count() > 1))
+                    Error(choice.Row, $"TopicChoice に話題 {dup.Key} が2つあります");
+                var missing = ParameterIds.All.Where(ParameterIds.IsTopic).Where(t => !topics.Contains(t)).ToList();
+                if (missing.Count > 0)
+                    Error(choice.Row, $"TopicChoice には4つの話題を1つずつ書いてください(足りない話題: {string.Join(", ", missing)})");
             }
 
             void ParseFlags(int rowNumber, string command, string argument, List<string> into)

@@ -31,6 +31,9 @@ namespace AILeadYou.GameData
         public const string ColMaxCount = "回数";
         public const string ColPriority = "優先度";
         public const string ColMemo = "メモ";
+        // 「話題」シートだけの見出し.
+        public const string ColTopic = "話題";
+        public const string ColAfter = "終わったら";
 
         /// <summary>書き出すときの列の順番.</summary>
         static readonly string[] OutputColumns =
@@ -38,6 +41,18 @@ namespace AILeadYou.GameData
             ColScenarioId, ColTiming, ColHeroine, ColDate, ColDays, ColPlaces, ColRequiredScenarios, ColRequiredFlags, ColForbiddenFlags,
             ColParameters, ColProbability, ColGroup, ColInterval, ColMaxCount, ColPriority,
         };
+
+        /// <summary>「話題」シートの列の順番(タイミングと場所はない).</summary>
+        static readonly string[] TopicColumns =
+        {
+            ColScenarioId, ColTopic, ColHeroine, ColDate, ColDays, ColRequiredScenarios, ColRequiredFlags, ColForbiddenFlags,
+            ColParameters, ColProbability, ColGroup, ColInterval, ColMaxCount, ColPriority, ColAfter,
+        };
+
+        /// <summary>「話題」シートから作った表か.</summary>
+        public bool IsTopicTable { get; private set; }
+
+        string[] Columns => IsTopicTable ? TopicColumns : OutputColumns;
 
         static readonly Regex ParameterPattern = new Regex(@"^([A-Za-z][A-Za-z0-9]*)\s*(>=|<=|==|>|<)\s*(-?[0-9]+(?:\.[0-9]+)?)$");
         static readonly Regex MonthDayPattern = new Regex(@"^([0-9]{1,2})/([0-9]{1,2})$");
@@ -60,7 +75,25 @@ namespace AILeadYou.GameData
         public static EventTable Parse(IList<string[]> rows, List<string> errors,
                                        ICollection<string> knownScenarioIds = null, FlagList flagList = null)
         {
-            var table = new EventTable();
+            return ParseCore(rows, errors, knownScenarioIds, flagList, false);
+        }
+
+        /// <summary>
+        /// 「話題」シート(ゲームデータ.xlsx → Resources/GameData/Topics.csv)を読む.
+        /// 列はイベント表とほぼ同じで、タイミング・場所の代わりに「話題」(必須)と「終わったら」(Return / End)がある.
+        /// 「相手」は空なら誰とでも.
+        /// </summary>
+        public static EventTable ParseTopics(IList<string[]> rows, List<string> errors,
+                                             ICollection<string> knownScenarioIds = null, FlagList flagList = null)
+        {
+            return ParseCore(rows, errors, knownScenarioIds, flagList, true);
+        }
+
+        static EventTable ParseCore(IList<string[]> rows, List<string> errors,
+                                    ICollection<string> knownScenarioIds, FlagList flagList, bool topicMode)
+        {
+            var table = new EventTable { IsTopicTable = topicMode };
+            var outputColumns = table.Columns;
             if (rows == null || rows.Count == 0)
             {
                 errors?.Add("見出しの行がありません");
@@ -70,14 +103,14 @@ namespace AILeadYou.GameData
             // 見出しから列の場所を引く.
             var columns = new Dictionary<string, int>();
             var header = rows[0];
-            var known = new HashSet<string>(OutputColumns) { ColMemo };
+            var known = new HashSet<string>(outputColumns) { ColMemo };
             for (int c = 0; c < header.Length; c++)
             {
                 string name = (header[c] ?? "").Trim();
                 if (name.Length == 0 || name.StartsWith("#")) continue;
                 if (!known.Contains(name))
                 {
-                    errors?.Add($"1行目: 「{name}」という列は使えません(使える列: {string.Join(", ", OutputColumns)}, {ColMemo})");
+                    errors?.Add($"1行目: 「{name}」という列は使えません(使える列: {string.Join(", ", outputColumns)}, {ColMemo})");
                     continue;
                 }
                 if (columns.ContainsKey(name))
@@ -87,7 +120,7 @@ namespace AILeadYou.GameData
                 }
                 columns[name] = c;
             }
-            foreach (var required in new[] { ColScenarioId, ColTiming })
+            foreach (var required in new[] { ColScenarioId, topicMode ? ColTopic : ColTiming })
             {
                 if (!columns.ContainsKey(required))
                 {
@@ -109,7 +142,7 @@ namespace AILeadYou.GameData
                 var ev = new GameEvent { Row = line };
 
                 // メモだけの行は飛ばす.
-                bool onlyMemo = OutputColumns.All(col => Cell(col).Length == 0);
+                bool onlyMemo = outputColumns.All(col => Cell(col).Length == 0);
                 if (onlyMemo) continue;
 
                 ev.ScenarioId = Cell(ColScenarioId);
@@ -120,7 +153,17 @@ namespace AILeadYou.GameData
                     rowErrors.Add($"シナリオ「{ev.ScenarioId}」がありません(シナリオのブックにそのシートがあるか確認してください)");
 
                 string timing = Cell(ColTiming);
-                if (Enum.GetNames(typeof(EventTiming)).Contains(timing)) ev.Timing = (EventTiming)Enum.Parse(typeof(EventTiming), timing);
+                if (topicMode)
+                {
+                    string topicName = Cell(ColTopic);
+                    if (ParameterIds.TryParse(topicName, out var topic) && ParameterIds.IsTopic(topic)) ev.Topic = topic;
+                    else rowErrors.Add($"{ColTopic}「{topicName}」はありません(使える話題: {ScenarioScript.TopicNames})");
+
+                    string after = Cell(ColAfter);
+                    if (after == "End") ev.EndsAfter = true;
+                    else if (after.Length > 0 && after != "Return") rowErrors.Add($"{ColAfter}「{after}」は使えません(Return か End。空なら Return)");
+                }
+                else if (Enum.GetNames(typeof(EventTiming)).Contains(timing)) ev.Timing = (EventTiming)Enum.Parse(typeof(EventTiming), timing);
                 else rowErrors.Add($"タイミング「{timing}」は使えません(使えるもの: {string.Join(", ", Enum.GetNames(typeof(EventTiming)))})");
 
                 ev.Dates = ParseDates(Cell(ColDate), rowErrors);
@@ -139,9 +182,9 @@ namespace AILeadYou.GameData
                 {
                     if (HeroineIds.TryParse(heroine, out var h)) ev.Heroine = h;
                     else rowErrors.Add($"{ColHeroine}「{heroine}」はいません(使える名前: {HeroineIds.NameList})");
-                    if (timing != nameof(EventTiming.Date)) rowErrors.Add($"{ColHeroine}はタイミングが Date の行にだけ書けます");
+                    if (!topicMode && timing != nameof(EventTiming.Date)) rowErrors.Add($"{ColHeroine}はタイミングが Date の行にだけ書けます");
                 }
-                else if (timing == nameof(EventTiming.Date))
+                else if (!topicMode && timing == nameof(EventTiming.Date))
                 {
                     rowErrors.Add($"タイミングが Date の行には{ColHeroine}を書いてください(使える名前: {HeroineIds.NameList})");
                 }
@@ -201,9 +244,31 @@ namespace AILeadYou.GameData
         /// <summary>CSVに書き出す行(見出しつき. 日付などは決まった書き方にそろえる).</summary>
         public List<string[]> ToRows()
         {
-            var rows = new List<string[]> { OutputColumns.ToArray() };
+            var rows = new List<string[]> { Columns.ToArray() };
             foreach (var ev in events)
             {
+                if (IsTopicTable)
+                {
+                    rows.Add(new[]
+                    {
+                        ev.ScenarioId,
+                        ev.Topic?.ToString() ?? "",
+                        ev.Heroine?.ToString() ?? "",
+                        ev.Dates?.ToString() ?? "",
+                        ev.Days?.ToString() ?? "",
+                        string.Join(",", ev.RequiredScenarios),
+                        string.Join(",", ev.RequiredFlags),
+                        string.Join(",", ev.ForbiddenFlags),
+                        string.Join(",", ev.ParameterConditions),
+                        ev.Probability == 100 ? "" : ev.Probability.ToString(CultureInfo.InvariantCulture),
+                        ev.Group,
+                        ev.IntervalDays == 0 ? "" : ev.IntervalDays.ToString(CultureInfo.InvariantCulture),
+                        ev.MaxCount == 0 ? "" : ev.MaxCount.ToString(CultureInfo.InvariantCulture),
+                        ev.Priority == 0 ? "" : ev.Priority.ToString(CultureInfo.InvariantCulture),
+                        ev.EndsAfter ? "End" : "",
+                    });
+                    continue;
+                }
                 rows.Add(new[]
                 {
                     ev.ScenarioId,

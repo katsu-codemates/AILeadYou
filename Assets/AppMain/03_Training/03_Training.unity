@@ -768,6 +768,7 @@ MonoBehaviour:
   playerParameter: {fileID: 55987722}
   mailAppWindow: {fileID: 2069854616}
   gameCalendar: {fileID: 55987725}
+  dateSettings: {fileID: 11400000, guid: 0040a261b2e14e04a9117e7bc4b36a58, type: 2}
   trainingAnimaition: {fileID: 55987724}
   trainingMenuText: {fileID: 2048804044}
   suggestedTopic: {fileID: 609500996}
@@ -887,6 +888,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   trainingView: {fileID: 55987720}
+  dateSettings: {fileID: 11400000, guid: 0040a261b2e14e04a9117e7bc4b36a58, type: 2}
   dateText: {fileID: 72677272}
 --- !u!1 &72677270
 GameObject:
@@ -4183,6 +4185,9 @@ MonoBehaviour:
   chatInputField: {fileID: 974690919}
   chatNodePrefab: {fileID: 7922100086062115963, guid: f6b6cb82f5f30074d89fa2e845b40b73, type: 3}
   content: {fileID: 87480017}
+  titleText: {fileID: 0}
+  inputArea: {fileID: 0}
+  scrollRect: {fileID: 0}
 --- !u!1 &409708371
 GameObject:
   m_ObjectHideFlags: 0
@@ -15174,6 +15179,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MailAppWindow
   mailAppWindowTransition: {fileID: 2069854617}
   talkButtonDialog: {fileID: 1123062009}
+  chatSystem: {fileID: 0}
+  messageInterval: 0.8
 --- !u!114 &2069854617
 MonoBehaviour:
   m_ObjectHideFlags: 0

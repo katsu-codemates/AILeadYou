@@ -27,6 +27,9 @@ public class TrainingView : ViewBase
     // カレンダー管理
     [SerializeField] GameCalendar gameCalendar = null;
 
+    // 調整用の数字(デートに誘ったときのスマホ依存度の増減など)
+    [SerializeField] DateSettings dateSettings = null;
+
     // トレーニングアニメーション
     [SerializeField] TrainingAnimaition trainingAnimaition = null;
     // トレーニングテキスト
@@ -440,6 +443,27 @@ public class TrainingView : ViewBase
         trainingMenuText.text = $"{HeroineIds.DisplayName(result.Heroine)}をデートに誘う";
         if (result.StressChange > 0f) playerParameter.IncreaseStress(result.StressChange);
         else if (result.StressChange < 0f) playerParameter.DecreaseStress(-result.StressChange);
+        if (dateSettings != null) ChangeAddiction(dateSettings.inviteAddiction);
+        else Debug.LogError("TrainingView に DateSettings が設定されていないため、誘ったときのスマホ依存度を変えません");
+        CommonEventAfter();
+    }
+    // --------------------------------------------
+    // スマホ依存度(GameCalendar の「休日を無駄にする」判定で使う).
+    // --------------------------------------------
+    public float Addiction => playerParameter.Addiction;
+    // スマホ依存度を増減する(マイナスで減る). 画面のパラメータを通すので、セーブにもそのまま入る.
+    public void ChangeAddiction(float delta)
+    {
+        if (delta > 0f) playerParameter.IncreaseAddiction(delta);
+        else if (delta < 0f) playerParameter.DecreaseAddiction(-delta);
+    }
+    // --------------------------------------------
+    // 休日を無駄にした日(Wasted のシナリオがないとき). 1行だけ知らせて次の日へ進む.
+    // --------------------------------------------
+    public void ShowWastedDay()
+    {
+        CommonEventBefore();
+        trainingMenuText.text = "スマホを見ていたら1日が終わった";
         CommonEventAfter();
     }
     // --------------------------------------------

@@ -182,11 +182,11 @@ namespace AILeadYou.GameData
                 {
                     if (HeroineIds.TryParse(heroine, out var h)) ev.Heroine = h;
                     else rowErrors.Add($"{ColHeroine}「{heroine}」はいません(使える名前: {HeroineIds.NameList})");
-                    if (!topicMode && timing != nameof(EventTiming.Date)) rowErrors.Add($"{ColHeroine}はタイミングが Date の行にだけ書けます");
+                    if (!topicMode && !NeedsHeroine(timing)) rowErrors.Add($"{ColHeroine}はタイミングが Date / NoShow の行にだけ書けます");
                 }
-                else if (!topicMode && timing == nameof(EventTiming.Date))
+                else if (!topicMode && NeedsHeroine(timing))
                 {
-                    rowErrors.Add($"タイミングが Date の行には{ColHeroine}を書いてください(使える名前: {HeroineIds.NameList})");
+                    rowErrors.Add($"タイミングが {timing} の行には{ColHeroine}を書いてください(使える名前: {HeroineIds.NameList})");
                 }
 
                 foreach (var id in SplitList(Cell(ColRequiredScenarios)))
@@ -290,6 +290,9 @@ namespace AILeadYou.GameData
             }
             return rows;
         }
+
+        /// <summary>「相手」列が必要なタイミング(デートの日・すっぽかした日).</summary>
+        static bool NeedsHeroine(string timing) => timing == nameof(EventTiming.Date) || timing == nameof(EventTiming.NoShow);
 
         // ------------------------------------------------------------------
         // 値の読み方

@@ -327,7 +327,7 @@ namespace AILeadYou.Tests
                 new[] { "Main_01", "Day", "Najimi", "" },
                 new[] { "Date_Rei_01", "Date", "Zero", "" });
             Assert.That(errors, Has.Some.Contains("2行目: タイミングが Date の行には相手を書いてください"));
-            Assert.That(errors, Has.Some.Contains("3行目: 相手はタイミングが Date の行にだけ書けます"));
+            Assert.That(errors, Has.Some.Contains("3行目: 相手はタイミングが Date / NoShow の行にだけ書けます"));
             Assert.That(errors, Has.Some.Contains("4行目: 相手「Zero」はいません"));
         }
     }

@@ -222,6 +222,21 @@ namespace AILeadYou.GameData
         }
 
         /// <summary>「デート」シートを書き出す行(見出しつき).</summary>
+        /// <summary>
+        /// 誘えるヒロインそれぞれに、デートの日のイベント(タイミング Date)と、
+        /// すっぽかした日のイベント(タイミング NoShow)が1行以上あるかを確かめる(書き出しで使う).
+        /// </summary>
+        public static void CheckEventCoverage(DateTable dates, EventTable events, List<string> errors)
+        {
+            foreach (var s in dates.Settings)
+            {
+                if (!events.Events.Any(ev => ev.Timing == EventTiming.Date && ev.Heroine == s.Heroine))
+                    errors.Add($"{s.Heroine} とのデートのイベント(タイミング Date, 相手 {s.Heroine})が1行もありません");
+                if (!events.Events.Any(ev => ev.Timing == EventTiming.NoShow && ev.Heroine == s.Heroine))
+                    errors.Add($"{s.Heroine} とのデートをすっぽかしたときのイベント(タイミング NoShow, 相手 {s.Heroine})が1行もありません");
+            }
+        }
+
         public List<string[]> SettingsToRows()
         {
             var rows = new List<string[]> { SettingColumns.ToArray() };

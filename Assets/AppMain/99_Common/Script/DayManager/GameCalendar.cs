@@ -38,6 +38,9 @@ public class GameCalendar : MonoBehaviour
 
     [SerializeField] TrainingView trainingView = null;
 
+    [Header("調整用の数字(休日を無駄にするしきい値など)")]
+    [SerializeField] private DateSettings dateSettings = null;
+
     [Header("日付表示テキスト")]
     [SerializeField] private TextMeshProUGUI dateText = null;
 
@@ -227,6 +230,10 @@ public class GameCalendar : MonoBehaviour
             yield break;
         }
 
+        // スマホ依存度が高いと休日を無駄にする(その日のイベントのあと、デートより先)
+        // (TryWasteDay が進行中の印を下ろしてから次へ進めるので、ここでは下ろさない)
+        if (TryWasteDay()) yield break;
+
         // デートの日なら(その日のイベントのあとに)デートのシナリオへ行く
         if (TryTriggerDate())
         {
@@ -283,6 +290,10 @@ public class GameCalendar : MonoBehaviour
         {
             Debug.Log($"イベント発生日に到達: {CurrentDateString}");
             TriggerEvent();
+        }
+        else if (TryWasteDay())
+        {
+            // ログは TryWasteDay が出す(知らせだけのときは、もう次の日へ進んでいる)
         }
         else if (TryTriggerDate())
         {
@@ -383,6 +394,56 @@ public class GameCalendar : MonoBehaviour
             return false;
         }
         StartDayEndingEvent(gameEvent);
+        return true;
+    }
+
+    /// <summary>
+    /// 休日にスマホ依存度がしきい値を超えていたら、超えた分の確率でその日を無駄にする(くじは日付で決まる).
+    /// デートの約束がある日はすっぽかし(タイミング NoShow, 相手 = 約束の相手)、ない日はタイミング Wasted のシナリオを流す.
+    /// シナリオがなければ1行の知らせだけ出して次の日へ進む. どちらでもスマホ依存度を設定の量だけ変える.
+    /// </summary>
+    /// <returns>無駄にしたなら true(シナリオへ行くか、次の日へ進んでいる)</returns>
+    private bool TryWasteDay()
+    {
+        if (!IsOperableDay(currentDate)) return false;
+        if (dateSettings == null)
+        {
+            Debug.LogError("GameCalendar に DateSettings が設定されていないため、休日を無駄にする判定をしません");
+            return false;
+        }
+        if (!AddictionRule.ShouldWaste(trainingView.Addiction, dateSettings.wasteThreshold, dateSettings.wasteRatePerPoint, currentDate))
+            return false;
+
+        var state = GameSession.Current;
+        var context = ContextFor(currentDate);
+        GameEvent gameEvent = null;
+        if (state.HasDateReservation && state.DateReservedDate.Value.Date == currentDate.Date)
+        {
+            var heroine = state.DateHeroine.Value;
+            state.ClearDateReservation();
+            context.Heroine = heroine;
+            gameEvent = EventSelector.Select(GameSession.Events, state, EventTiming.NoShow, context);
+            context.Heroine = null;
+            if (gameEvent == null)
+                Debug.LogWarning($"{heroine} とのデートをすっぽかしたときのイベント(タイミング NoShow)で今日起きるものがないため、Wasted のイベントにします");
+        }
+        if (gameEvent == null)
+            gameEvent = EventSelector.Select(GameSession.Events, state, EventTiming.Wasted, context);
+
+        Debug.Log($"スマホ依存度 {trainingView.Addiction} のため休日を無駄にしました: {CurrentDateString}");
+        // 次の日へ進める(AdvanceToNextDay)前に、進行中の印を下ろしておく.
+        isProgressRunning = false;
+        trainingView.ChangeAddiction(dateSettings.addictionAfterWaste);
+        if (gameEvent == null)
+        {
+            trainingView.ShowWastedDay();
+        }
+        else
+        {
+            // シナリオへ行く前に、変えたスマホ依存度と予約の取り消しをセーブしておく.
+            trainingView.SaveProgress();
+            StartDayEndingEvent(gameEvent);
+        }
         return true;
     }
 

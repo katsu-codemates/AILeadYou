@@ -15,6 +15,10 @@ namespace AILeadYou.GameData
         Outing,
         /// <summary>デートの日(予約した日). 「相手」列のヒロインとのデートで起きる.</summary>
         Date,
+        /// <summary>スマホ依存度が高くて休日を無駄にした日(デートの約束がない日).</summary>
+        Wasted,
+        /// <summary>スマホ依存度が高くて、デートの約束をすっぽかした日. 「相手」列のヒロインとの約束で起きる.</summary>
+        NoShow,
     }
 
     /// <summary>

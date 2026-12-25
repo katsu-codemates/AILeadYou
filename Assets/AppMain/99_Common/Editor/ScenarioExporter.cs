@@ -320,12 +320,10 @@ public static class ScenarioExporter
         var dates = DateTable.Parse(dateSheet.Rows, dateTalkSheet.Rows, errors, knownIds, flags, DateSheet, DateTalkSheet);
         foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}{e}");
 
-        // 誘えるヒロインには、当日に流すデートのイベント(タイミング Date, 相手 そのヒロイン)が要る.
-        foreach (var s in dates.Settings)
-        {
-            if (!events.Events.Any(ev => ev.Timing == EventTiming.Date && ev.Heroine == s.Heroine))
-                result.Errors.Add($"{GameDataWorkbook}「{EventSheet}」シート: {s.Heroine} とのデートのイベント(タイミング Date, 相手 {s.Heroine})が1行もありません");
-        }
+        // 誘えるヒロインには、当日に流すデートのイベント(Date)と、すっぽかしたときのイベント(NoShow)が要る.
+        errors.Clear();
+        DateTable.CheckEventCoverage(dates, events, errors);
+        foreach (var e in errors) result.Errors.Add($"{GameDataWorkbook}「{EventSheet}」シート: {e}");
 
         errors.Clear();
         var topics = EventTable.ParseTopics(topicSheet.Rows, errors, knownIds, flags);

@@ -80,6 +80,7 @@ public class SelectButtonDialog : MonoBehaviour
     [SerializeField] float rouletteFirstInterval = 0.05f;
     [SerializeField] float rouletteSlowdown = 1.12f;
     [SerializeField] int rouletteLaps = 3;
+    [SerializeField] bool isTopicChoicePickable;
 
     public async UniTask ShowRoulette( bool bgOpen, string[] labels, int chosen )
     {
@@ -123,10 +124,20 @@ public class SelectButtonDialog : MonoBehaviour
             }
             for (int b = 0; b < buttons.Count; b++) buttons[b].SetHighlight(b == chosen);
 
-            // 止まったあとのクリックを待つ(回っている間に押した分は数えない).
-            response = -1;
-            await UniTask.WaitUntil(() => response != -1, PlayerLoopTiming.Update, token);
+            if (isTopicChoicePickable)
+            {
+                // 止まったあとのクリックを待つ(回っている間に押した分は数えない).
+                response = -1;
+                await UniTask.WaitUntil(() => response != -1, PlayerLoopTiming.Update, token);
+            }
+            else
+            {
+                // 選ばれた選択肢で自動的に進行
+                response = chosen;
+                await UniTask.DelayFrame(100);
+            }
             await Close();
+
         }
         catch( System.OperationCanceledException )
         {

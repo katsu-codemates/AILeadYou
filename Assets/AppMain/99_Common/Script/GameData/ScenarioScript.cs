@@ -17,7 +17,10 @@ namespace AILeadYou.GameData
         /// 「話題」シートからその話題のシナリオを呼ぶ. 中身に相手を書ける(例 TopicChoice,Najimi).
         /// </summary>
         TopicChoice,
-        /// <summary>人間パラメータを参照する(選ばれ方はこれから作る. 今は PickableChoice と同じ).</summary>
+        /// <summary>
+        /// 会話選択. 魅力・度胸・優しさ・器用さ・ストレス・スマホ依存度(Option の中身)を見て自動で決まる.
+        /// 比較条件(例 Appearance)か上限条件(例 Toughness>=50)のどちらか一方で書く. 決まり方は PersonalSelector を参照.
+        /// </summary>
         PersonalChoice,
     }
 
@@ -67,6 +70,10 @@ namespace AILeadYou.GameData
         public string Text;
         /// <summary>話題(TopicChoice のときだけ. Entertainment / Incident / Politics / Technology).</summary>
         public ParameterId? Topic;
+        /// <summary>比較条件のステータス(PersonalChoice のときだけ. 例 Appearance).</summary>
+        public ParameterId? Compared;
+        /// <summary>上限条件(PersonalChoice のときだけ. 例 Toughness>=50). Compared とどちらも null なら「どれも満たさないとき用」.</summary>
+        public ParameterCondition Threshold;
         public readonly List<ScenarioNode> Body = new List<ScenarioNode>();
     }
 
@@ -221,6 +228,11 @@ namespace AILeadYou.GameData
         /// <summary>話題提供で使える話題の名前(エラー表示用).</summary>
         public static string TopicNames => string.Join(", ", ParameterIds.All.Where(ParameterIds.IsTopic));
 
+        static readonly Regex ThresholdPattern = new Regex(@"^([A-Za-z][A-Za-z0-9]*)\s*>=\s*(\d+(?:\.\d+)?)$");
+
+        /// <summary>会話選択で使えるステータスの名前(エラー表示用).</summary>
+        public static string PersonalNames => string.Join(", ", ParameterIds.All.Where(ParameterIds.IsPersonal));
+
         /// <summary>使える命令の一覧(エラー表示用).</summary>
         public static string CommandList => string.Join(", ", Commands);
 
@@ -282,6 +294,9 @@ namespace AILeadYou.GameData
             }
 
             readonly Stack<Block> blocks = new Stack<Block>();
+
+            /// <summary>命令の中身を読めなかった PersonalChoice の Option.</summary>
+            readonly HashSet<ChoiceOption> unreadablePersonalOptions = new HashSet<ChoiceOption>();
 
             public Parser(List<string> errors, ICollection<string> knownScenarioIds, FlagList flagList)
             {
@@ -375,6 +390,10 @@ namespace AILeadYou.GameData
                             else if (ParameterIds.TryParse(argument, out var topic) && ParameterIds.IsTopic(topic)) option.Topic = topic;
                             else Error(rowNumber, $"話題「{argument}」はありません(使える話題: {TopicNames})");
                         }
+                        else if (block.Choice.Kind == ChoiceKind.PersonalChoice)
+                        {
+                            ParsePersonalOption(rowNumber, argument, option);
+                        }
                         else if (argument.Length > 0)
                         {
                             Error(rowNumber, $"Option の命令の中身「{argument}」は今は書けません(別のシナリオへ移るときは中身の行に Next を書いてください)");
@@ -395,6 +414,7 @@ namespace AILeadYou.GameData
                         var block = blocks.Pop();
                         if (block.Choice.Options.Count == 0) Error(block.Row, "Choice に Option が1つもありません");
                         if (block.Choice.Kind == ChoiceKind.TopicChoice) CheckTopicChoice(block.Choice);
+                        if (block.Choice.Kind == ChoiceKind.PersonalChoice) CheckPersonalChoice(block.Choice);
                         return;
                     }
 
@@ -531,6 +551,80 @@ namespace AILeadYou.GameData
                 var missing = ParameterIds.All.Where(ParameterIds.IsTopic).Where(t => !topics.Contains(t)).ToList();
                 if (missing.Count > 0)
                     Error(choice.Row, $"TopicChoice には4つの話題を1つずつ書いてください(足りない話題: {string.Join(", ", missing)})");
+            }
+
+            // 会話選択の Option の中身: 「Appearance」(比較条件) / 「Toughness>=50」(上限条件) / 空(どれも満たさないとき用).
+            void ParsePersonalOption(int rowNumber, string argument, ChoiceOption option)
+            {
+                if (argument.Length == 0) return;
+
+                var m = ThresholdPattern.Match(argument);
+                string name = m.Success ? m.Groups[1].Value : argument;
+                // 読めなかった行は印を付けて、CheckPersonalChoice で「中身が空」と取り違えないようにする.
+                if (!ParameterIds.TryParse(name, out var id) || !ParameterIds.IsPersonal(id))
+                {
+                    unreadablePersonalOptions.Add(option);
+                    Error(rowNumber, $"PersonalChoice の Option の命令の中身「{argument}」は読めません" +
+                                     $"(「Appearance」か「Toughness>=50」の形で書いてください。使える名前: {PersonalNames})");
+                    return;
+                }
+                if (!m.Success)
+                {
+                    option.Compared = id;
+                    return;
+                }
+                option.Threshold = new ParameterCondition
+                {
+                    Parameter = id,
+                    Operator = ">=",
+                    Value = float.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture),
+                };
+                if (option.Threshold.Value > ParameterIds.Max(id))
+                    Error(rowNumber, $"上限条件「{argument}」は満たせません({id} は {ParameterIds.Max(id)} までです)");
+            }
+
+            // 会話選択は、比較条件か上限条件のどちらか一方で書く. 必ずどれかに決まり、選ばれることのない Option がないようにする.
+            void CheckPersonalChoice(ChoiceNode choice)
+            {
+                // 読めない Option があるときは、その書き間違いを直してもらうのが先(組み合わせのエラーは出さない).
+                if (choice.Options.Count == 0 || choice.Options.Any(unreadablePersonalOptions.Contains)) return;
+
+                var compared = choice.Options.Where(o => o.Compared.HasValue).ToList();
+                var thresholds = choice.Options.Where(o => o.Threshold != null).ToList();
+                var fallbacks = choice.Options.Where(o => !o.Compared.HasValue && o.Threshold == null).ToList();
+
+                if (compared.Count > 0 && thresholds.Count > 0)
+                {
+                    Error(choice.Row, "PersonalChoice に比較条件(例 Appearance)と上限条件(例 Toughness>=50)は混ぜられません(どちらか一方にしてください)");
+                    return;
+                }
+                if (compared.Count == 0 && thresholds.Count == 0)
+                {
+                    Error(choice.Row, "PersonalChoice の Option の命令の中身に、比較条件(例 Appearance)か上限条件(例 Toughness>=50)を書いてください");
+                    return;
+                }
+
+                if (compared.Count > 0)
+                {
+                    foreach (var o in fallbacks)
+                        Error(o.Row, "比較条件の PersonalChoice では、Option の命令の中身を空にできません(選ばれることがありません)");
+                    foreach (var dup in compared.GroupBy(o => o.Compared.Value).Where(g => g.Count() > 1))
+                        Error(dup.ElementAt(1).Row, $"比較条件 {dup.Key} が2つあります(下のほうは選ばれることがありません)");
+                    return;
+                }
+
+                if (fallbacks.Count == 0)
+                    Error(choice.Row, "上限条件の PersonalChoice には、どれも満たさないとき用に、命令の中身が空の Option を1つ書いてください");
+                foreach (var o in fallbacks.Skip(1))
+                    Error(o.Row, "命令の中身が空の Option は1つだけにしてください");
+                // 上の行から見るので、同じステータスは必要な値が大きいものを上に書かないと選ばれない.
+                for (int i = 1; i < thresholds.Count; i++)
+                {
+                    var hidden = thresholds[i].Threshold;
+                    var above = thresholds.Take(i).FirstOrDefault(o => o.Threshold.Parameter == hidden.Parameter && o.Threshold.Value <= hidden.Value);
+                    if (above != null)
+                        Error(thresholds[i].Row, $"上限条件 {hidden} は、上の行の {above.Threshold} が先に選ばれるため、選ばれることがありません(必要な値が大きいほうを上に書いてください)");
+                }
             }
 
             void ParseFlags(int rowNumber, string command, string argument, List<string> into)

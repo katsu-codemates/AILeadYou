@@ -86,6 +86,7 @@
     <Compile Include="Assets\AppMain\00_Title\Script\TitleView.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\Base\SceneBase.cs" />
     <Compile Include="Assets\AppMain\03_Training\Script\TalkingWiithGirlsSystem\ChatSystem.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\DayManager\DateSettings.cs" />
     <Compile Include="Assets\AppMain\02_Game\Script\EffectData.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\DayManager\GameCalendar.cs" />
     <Compile Include="Assets\Downloads\Sci-Fi UI\Demo_Assets\scripts\GUI_Demo.cs" />

@@ -50,6 +50,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\AppMain\Tests\EditMode\GameStateTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\PersonalChoiceTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\FlagTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvParserTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\XlsxReaderTests.cs" />
@@ -59,6 +60,7 @@
     <Compile Include="Assets\AppMain\Tests\EditMode\CsvWriterTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\ScenarioScriptTests.cs" />
     <Compile Include="Assets\AppMain\Tests\EditMode\TopicTests.cs" />
+    <Compile Include="Assets\AppMain\Tests\EditMode\AddictionTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\AppMain\Tests\EditMode\AILeadYou.Tests.EditMode.asmdef" />
@@ -614,10 +616,6 @@
     </Reference>
     <Reference Include="UnityEditor.Graphs">
       <HintPath>C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Data\Managed\UnityEditor.Graphs.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="UnityEditor.WebGL.Extensions">
-      <HintPath>C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Data\PlaybackEngines\WebGLSupport\UnityEditor.WebGL.Extensions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.WindowsStandalone.Extensions">

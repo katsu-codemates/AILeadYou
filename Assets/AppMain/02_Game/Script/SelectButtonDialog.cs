@@ -147,6 +147,47 @@ public class SelectButtonDialog : MonoBehaviour
     }
 
     // ------------------------------------------------------------
+    // 会話選択の演出. ボタンを出し、少し間を置いて chosen を光らせ、自動で閉じる(ボタンを押しても何も起きない).
+    // ------------------------------------------------------------
+    [Header("会話選択の演出")]
+    [Tooltip("ボタンを出してから光らせるまでの秒数")]
+    [SerializeField] float decidedWaitBefore = 1.0f;
+    [Tooltip("光らせてから閉じるまでの秒数")]
+    [SerializeField] float decidedWaitAfter = 1.5f;
+
+    public async UniTask ShowDecided( bool bgOpen, string[] labels, int chosen )
+    {
+        if( labels == null || labels.Length == 0 ) return;
+        var token = this.GetCancellationTokenOnDestroy();
+
+        try
+        {
+            var tasks = new List<UniTask>();
+            bgTransition.gameObject.SetActive( bgOpen );
+            if( bgOpen == true ) tasks.Add( bgTransition.TransitionInWait() );
+
+            for( int i = 0; i < labels.Length; i++ )
+            {
+                var button = Instantiate( buttonPrefab, buttonParent );
+                buttons.Add( button );
+                tasks.Add( button.OnCreated( labels[i], i, OnAnyButtonClicked ) );
+            }
+            Canvas.ForceUpdateCanvases();
+            await UniTask.WhenAll( tasks );
+
+            await UniTask.Delay( System.TimeSpan.FromSeconds( decidedWaitBefore ), cancellationToken: token );
+            for( int i = 0; i < buttons.Count; i++ ) buttons[i].SetHighlight( i == chosen );
+            await UniTask.Delay( System.TimeSpan.FromSeconds( decidedWaitAfter ), cancellationToken: token );
+            await Close();
+        }
+        catch( System.OperationCanceledException )
+        {
+            Debug.Log( "ShowDecided キャンセル。" );
+            throw;
+        }
+    }
+
+    // ------------------------------------------------------------
     // ダイアログを閉じる.
     // ------------------------------------------------------------
     public async UniTask Close()

@@ -214,6 +214,40 @@ public class TalkWindow : MonoBehaviour
     }
 
     // -----------------------------------------------------------------
+    // 会話選択. ボタン(ステータスつき)を出し、少し間を置いて chosen を光らせ、自動で閉じる.
+    // -----------------------------------------------------------------
+    public async UniTask ShowPersonalChoice(StoryData question, string[] labels, int chosen, float wordInterval = 0.1f)
+    {
+        try
+        {
+            if (question != null)
+            {
+                await ApplyPlaceAndBGM(question);
+                if (string.IsNullOrEmpty(question.Talk) == false)
+                {
+                    await TypeTalk(question, wordInterval);
+                }
+                else
+                {
+                    await SetCharacter(question);
+                }
+            }
+
+            goToNextPage = false;
+            currentPageCompleted = false;
+            isSkip = false;
+            nextArrow.gameObject.SetActive(false);
+
+            await selectButtonDialog.ShowDecided(true, labels, chosen);
+        }
+        catch (System.OperationCanceledException)
+        {
+            Debug.Log("ShowPersonalChoice キャンセル。");
+            throw;
+        }
+    }
+
+    // -----------------------------------------------------------------
     // 背景とBGMを切り替える(書いてあるときだけ).
     // -----------------------------------------------------------------
     async UniTask ApplyPlaceAndBGM(StoryData talk)

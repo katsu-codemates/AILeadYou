@@ -168,7 +168,8 @@ namespace AILeadYou.Tests
                                  new[] { "", "", "c", "", "", "", "", "", "", "Option", "Politics" },
                                  new[] { "", "", "d", "", "", "", "", "", "", "Option", "Technology" },
                                  C("EndChoice"),
-                                 C("Choice", "PersonalChoice"), O("b"), C("EndChoice"),
+                                 C("Choice", "PersonalChoice"),
+                                 new[] { "", "", "b", "", "", "", "", "", "", "Option", "Appearance" }, C("EndChoice"),
                                  C("Choice"), O("c"), C("EndChoice"));
             var kinds = script.Nodes.Cast<ChoiceNode>().Select(c => c.Kind);
             Assert.That(kinds, Is.EqualTo(new[] { ChoiceKind.TopicChoice, ChoiceKind.PersonalChoice, ChoiceKind.PickableChoice }));

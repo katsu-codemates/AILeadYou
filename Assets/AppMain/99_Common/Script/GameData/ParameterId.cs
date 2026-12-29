@@ -56,6 +56,24 @@ namespace AILeadYou.GameData
                 || id == ParameterId.RikkaLovePoint || id == ParameterId.ReiLovePoint;
         }
 
+        /// <summary>人間パラメータ・ストレス・スマホ依存度(PersonalChoice で参照できる6つ)かどうか.</summary>
+        public static bool IsPersonal(ParameterId id) => !IsTopic(id) && !IsLovePoint(id);
+
+        /// <summary>画面に出す名前(PersonalChoice で参照できる6つ. ほかはコードの名前のまま).</summary>
+        public static string DisplayName(ParameterId id)
+        {
+            switch (id)
+            {
+                case ParameterId.Appearance: return "魅力";
+                case ParameterId.Toughness: return "度胸";
+                case ParameterId.Kindness: return "優しさ";
+                case ParameterId.Intelligence: return "器用さ";
+                case ParameterId.Stress: return "ストレス";
+                case ParameterId.Addiction: return "スマホ依存度";
+                default: return id.ToString();
+            }
+        }
+
         public static float Max(ParameterId id)
         {
             if (IsTopic(id)) return TopicMax;

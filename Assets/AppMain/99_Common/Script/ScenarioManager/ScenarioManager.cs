@@ -89,6 +89,10 @@ public class ScenarioManager : MonoBehaviour
                         runner.Choose(topicIndex);
                         await PlayTopicScenario(step.Choice, topicIndex, scenarioId);
                     }
+                    else if (step.Choice.Kind == ChoiceKind.PersonalChoice)
+                    {
+                        runner.Choose(await ChoosePersonal(step.Choice));
+                    }
                     else
                     {
                         runner.Choose(await Choose(step.Choice));
@@ -107,17 +111,24 @@ public class ScenarioManager : MonoBehaviour
         var question = choice.Question.HasLine ? ScenarioLoader.ToStoryData(choice.Question, playerName) : null;
         var options = choice.Options.Select(o => ScenarioLoader.Clean(o.Text, playerName)).ToArray();
 
-        switch (choice.Kind)
-        {
-            case ChoiceKind.PersonalChoice:
-                // TODO: 人間パラメータを参照する選び方はこれから作る. 今はプレイヤーが自由に選ぶ.
-                Debug.Log($"{choice.Kind} の選び方はまだないため、PickableChoice と同じように選びます({choice.Row}行目)");
-                break;
-        }
-
         int index = await talkWindow.ShowChoice(question, options);
         // 念のため範囲に収める(ボタンが作れなかったときは -1 が返る).
         return Mathf.Clamp(index, 0, options.Length - 1);
+    }
+
+    // 会話選択: ステータスで決まる選択肢を光らせて見せ、その番号を返す.
+    private async UniTask<int> ChoosePersonal(ChoiceNode choice)
+    {
+        var state = GameSession.Current;
+        var question = choice.Question.HasLine ? ScenarioLoader.ToStoryData(choice.Question, playerName) : null;
+        var labels = choice.Options
+            .Select(o => $"{ScenarioLoader.Clean(o.Text, playerName)}  {PersonalSelector.StatusText(o, state)}".TrimEnd())
+            .ToArray();
+
+        int index = PersonalSelector.Pick(choice, state);
+        Debug.Log($"会話選択: {labels[index]} に決まりました({choice.Row}行目)");
+        await talkWindow.ShowPersonalChoice(question, labels, index);
+        return index;
     }
 
     // 話題提供: 話題パラメータを確率にして話題を1つ選び、くじの演出を見せて、選ばれた番号を返す.

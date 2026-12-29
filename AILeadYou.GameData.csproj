@@ -52,6 +52,7 @@
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\FlagList.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\EventTable.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\EventSelector.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\GameData\PersonalSelector.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\GameState.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\ScenarioScript.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\SaveData.cs" />
@@ -60,6 +61,7 @@
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\ScenarioRunner.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\ParameterId.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\GameEvent.cs" />
+    <Compile Include="Assets\AppMain\99_Common\Script\GameData\AddictionRule.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\PlaceId.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\TopicSelector.cs" />
     <Compile Include="Assets\AppMain\99_Common\Script\GameData\DateTable.cs" />
